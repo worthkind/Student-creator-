@@ -1,5 +1,5 @@
 import {readLivePaymentConfiguration} from './live-payment-preflight.mjs';
-import {supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
 const unavailable=()=>new Error('PAYOUT_TRANSFER_UNAVAILABLE');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

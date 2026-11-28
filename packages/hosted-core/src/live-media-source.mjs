@@ -1,5 +1,5 @@
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
 import {sha256} from './private-identity-api.mjs';
 import {createClamdIdentityScanner} from './private-identity-scanner.mjs';

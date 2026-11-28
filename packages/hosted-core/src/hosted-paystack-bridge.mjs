@@ -4,7 +4,7 @@ import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {createPaystackClient} from '../../payment-core/src/paystack-client.mjs';
 import {decodeVerifiedLegacyWebhook} from '../../payment-core/src/payments.mjs';
 import {decodeVerifiedPaystackWebhookV1} from '../../payment-core/src/webhooks.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 const REF='jnkqmlbkkvccnxrgkpno',UUID=/^[0-9a-f-]{36}$/i,REFERENCE=/^sc_[0-9a-f]{32}$/,TX=/^[A-Za-z0-9_-]{1,128}$/;
 const unavailable=()=>new Error('Hosted payment unavailable');
 const refPattern=domain=>domain==='live'?/^(lc|ll)_[0-9a-f]{32}$/:REFERENCE;

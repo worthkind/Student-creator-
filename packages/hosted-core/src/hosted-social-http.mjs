@@ -1,6 +1,6 @@
 /** Server-only, bearer-authenticated social route for explicitly approved staging. */
 import {createHostedSocialClient} from './hosted-social-api.mjs';
-import {readSupabaseRuntimeConfig} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readSupabaseRuntimeConfig} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
 const err=(code,status)=>Object.assign(Error(code),{code,status});
 const response=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});

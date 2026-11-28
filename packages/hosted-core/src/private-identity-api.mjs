@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 
 const REF='jnkqmlbkkvccnxrgkpno', BUCKET='student-creators-private-identity';
 export const IDENTITY_MAX_BYTES=4194304;

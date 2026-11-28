@@ -9,7 +9,7 @@
  * This remains unusable until the founder enables the staging governance gate,
  * provisions a real active staff Auth account and approves an actual deployment.
  */
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
 const GOVERNANCE_ROLES=Object.freeze({"governance_owner":["staff.assign","dashboard.read","audit.read","verification.review","content.moderate","community.moderate","copyright.review","privacy.review","finance.review","incident.read","incident.write","retention.propose","retention.review"],"verification_reviewer":["dashboard.read","verification.review"],"content_moderator":["dashboard.read","content.moderate","community.moderate","copyright.review"],"privacy_reviewer":["dashboard.read","privacy.review","retention.propose"],"finance_reviewer":["dashboard.read","finance.review"],"incident_responder":["dashboard.read","incident.read","incident.write"],"auditor":["dashboard.read","audit.read","incident.read"]});

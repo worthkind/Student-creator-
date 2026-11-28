@@ -1,5 +1,5 @@
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
-import {readSupabaseRuntimeConfig} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readSupabaseRuntimeConfig} from '../../platform-core/src/supabase-runtime-config.mjs';
 
 const PROJECT='jnkqmlbkkvccnxrgkpno';
 const fail=code=>Object.assign(new Error(code),{code});

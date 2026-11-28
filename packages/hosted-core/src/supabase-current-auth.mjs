@@ -1,4 +1,4 @@
-import {supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const JWT=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;

@@ -1,6 +1,6 @@
 import {setTimeout as wait} from 'node:timers/promises';
 import {buildHostedOperationsJobs,runHostedOperations} from './hosted-operations.mjs';
-import {readDedicatedSupabaseRuntimeConfig} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {createPrivateIdentityProvider} from './private-identity-api.mjs';
 import {createClamdIdentityScanner,processNextIdentityScan} from './private-identity-scanner.mjs';
 import {buildMediaSourceWorker} from './live-media-source.mjs';
