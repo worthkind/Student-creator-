@@ -5,7 +5,7 @@
 import {createHash} from 'node:crypto';
 import {createPaystackClient} from '../../payment-core/src/paystack-client.mjs';
 import {decodeVerifiedPaystackWebhookV1} from '../../payment-core/src/webhooks.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {resolveWeek1ProviderEnvironment} from './week1-provider-env.mjs';
 const fault=(code,status=503)=>Object.assign(new Error(code),{code,status});

@@ -1,4 +1,4 @@
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const unavailable=()=>new Error('Unsafe or unavailable Supabase Auth settings');
 export function isSafePilotAuthSettings(settings){
  return settings?.disable_signup===true&&settings?.mailer_autoconfirm===false&&

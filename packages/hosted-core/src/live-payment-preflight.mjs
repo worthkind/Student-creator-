@@ -1,4 +1,4 @@
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {readSupabaseRuntimeConfig} from '../../platform-core/src/supabase-runtime-config.mjs';
 
 const PROJECT='jnkqmlbkkvccnxrgkpno';

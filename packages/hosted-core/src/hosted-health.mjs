@@ -1,7 +1,7 @@
 import {isSafePilotAuthSettings} from './supabase-auth-settings.mjs';
 import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {inspectWeek1ProviderEnvironment} from './week1-provider-env.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest();

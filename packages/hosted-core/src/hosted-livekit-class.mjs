@@ -2,7 +2,7 @@ import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {createClassTokenIssuer} from '../../livekit-provider/src/livekit-class-tokens.mjs';
 import {createLiveKitRoomService} from '../../livekit-provider/src/livekit-room-service.mjs';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json=(status,data)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'}});
 const unavailable=()=>new Error('Hosted LiveKit unavailable');

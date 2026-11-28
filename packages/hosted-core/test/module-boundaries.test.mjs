@@ -20,7 +20,7 @@ test('hosted runtime does not import content-domain or local-development interna
   const violations=[];
   for(const file of files){
     const content=await readFile(file,'utf8');
-    if(/from\s+['"][^'"]*\/(?:content-core|local-core)\/src\//.test(content))violations.push(path.relative(sourceRoot,file));
+    if(/from\s+['"][^'"]*\/(?:content-core|local-core)\/src\//.test(content)||/payment-core\/src\/bounded-response/.test(content))violations.push(path.relative(sourceRoot,file));
   }
   assert.deepEqual(violations,[],'hosted infrastructure must depend on shared contracts, not runtime-specific internals');
 });

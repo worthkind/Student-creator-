@@ -1,6 +1,6 @@
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {sha256} from './private-identity-api.mjs';
 import {createClamdIdentityScanner} from './private-identity-scanner.mjs';
 import {createMuxTestClient,createMuxVideoStore,reconcileMuxUpload,validUpload,safeUploadUrl} from './mux-video-api.mjs';

@@ -1,7 +1,7 @@
 /** Server-only, bearer-authenticated social route for explicitly approved staging. */
 import {createHostedSocialClient} from './hosted-social-api.mjs';
 import {readSupabaseRuntimeConfig} from '../../platform-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const err=(code,status)=>Object.assign(Error(code),{code,status});
 const response=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
 const safeErrors=new Set(['AUTH_REQUIRED','SESSION_NOT_ACTIVE','STUDENT_NOT_ELIGIBLE','VERIFIED_STUDENT_REQUIRED','ADMIN_REQUIRED','INVALID_ID','INVALID_LIMIT','INVALID_INPUT','INVALID_CREATION_KEY','SOCIAL_OPERATION_NOT_FOUND','SOCIAL_ACCESS_DENIED','SOCIAL_NOT_FOUND','SOCIAL_CONFLICT','SOCIAL_RATE_LIMIT','HOSTED_AUTH_UNAVAILABLE','HOSTED_AUTH_CHECK_UNAVAILABLE','HOSTED_SOCIAL_UNAVAILABLE','HOSTED_SOCIAL_DISABLED','INVALID_JSON','JSON_REQUIRED','BODY_TOO_LARGE','ORIGIN_REJECTED','METHOD_NOT_ALLOWED']);

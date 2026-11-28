@@ -1,4 +1,4 @@
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const fail=()=>new Error('REVERSAL_PROVIDER_UNAVAILABLE');
 export const reversalEvents=new Set(['refund.processed','charge.dispute.create','charge.dispute.remind','charge.dispute.resolve']);
 export function providerId(value){

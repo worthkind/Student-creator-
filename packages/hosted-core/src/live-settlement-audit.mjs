@@ -1,6 +1,6 @@
 import {readLivePaymentConfiguration} from './live-payment-preflight.mjs';
 import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const error=()=>new Error('SETTLEMENT_AUDIT_UNAVAILABLE');
 const states=['matched','unrecorded','ambiguous','mismatch','reversed','review'];
 const int=x=>Number.isSafeInteger(x)&&x>=0;

@@ -4,7 +4,7 @@
  * session and current-student checks. This factory is not a deployed route.
  */
 import {verifyCurrentStudentBearer} from './supabase-student-auth.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const fault=(code,status)=>Object.assign(Error(code),{code,status});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id=v=>{if(typeof v!=='string'||!uuid.test(v))throw fault('INVALID_ID',422);return v;};

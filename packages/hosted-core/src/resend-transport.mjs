@@ -1,4 +1,4 @@
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const validEmail=e=>typeof e==='string'&&e.length<=254&&emailPattern.test(e);
 const unavailable=()=>new Error('Email delivery unavailable');
