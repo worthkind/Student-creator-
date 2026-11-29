@@ -1,5 +1,31 @@
 import {test,expect} from '@playwright/test';
 const BASE='http://localhost:3000',actor='11111111-1111-4111-8111-111111111111',course='22222222-2222-4222-8222-222222222222',lesson='33333333-3333-4333-8333-333333333333',order='44444444-4444-4444-8444-444444444444';
+test('identity status survives page reload and never treats a clean scan as verification',async({browser})=>{
+ const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
+ const page=await context.newPage();let evidenceState='reserved';
+ try{
+  await page.route('**/api/hosted-auth/refresh',route=>route.fulfill({json:{accessToken:'one.two.three',userId:actor,expiresIn:3600}}));
+  await page.route('**/api/account/state',route=>route.fulfill({json:{userId:actor,student:false,admin:false,profile:{displayName:'Synthetic learner',institutionId:course},requests:[{id:lesson,method:'manual_id',status:'pending',expiresAt:'2030-01-01T00:00:00Z',createdAt:'2026-11-27T00:00:00Z',evidenceState}],drafts:[]}}));
+  await page.route('**/api/social/**',route=>route.fulfill({json:[]}));
+  await page.goto('/verification');
+  await expect(page.getByLabel('Verification request ID')).toBeVisible();
+  evidenceState='quarantined';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Scanning evidence',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Verification request ID')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Evidence received',exact:true})).toBeVisible();
+  await expect(page.getByText('Scanning evidence',{exact:true})).toBeVisible();
+  evidenceState='clean';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Awaiting authorized review',{exact:true})).toBeVisible();
+  await expect(page.getByText('Check the recorded status above. A received document or clean scan does not verify your account.')).toBeVisible();
+  evidenceState='malicious';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Evidence blocked — contact support',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Submit for review',exact:true})).toHaveCount(0);
+ }finally{await context.close();}
+});
 test('isolated hosted frontend exercises community, checkout, history and responsive failure states',async({browser})=>{
  const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
  const page=await context.newPage();let joined=false,posts=[],checkoutCalls=0,saved=false,enrolled=false,commentReply=null,liked=false,followed=false;

@@ -1,5 +1,7 @@
 # Main execution handbook
 
+Current delivery: [Q1–Q4 contract](QUARTERLY_DELIVERY_AND_INTEGRATION_CONTRACT.md) and [provider connection checkpoint](PROVIDER_CONNECTION_CHECKPOINT_2026-11-29.md). These record the founder's updated quarter sequence, browser configuration authorization and actual provider setup evidence.
+
 GitHub Issues are authoritative; this handbook is an execution companion, not a second tracker. Main only, one repository, maximum two active engineering issues. Current checkpoint: 732920328390a329fb0c17ec7e191b1e87ca2185; CI 45267457299 four successful jobs. No new feature is certified by this document.
 
 ## Workstream task contracts

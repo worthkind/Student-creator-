@@ -17,6 +17,7 @@ export function validateUploadDestination(value){
 export function hostedCreatorRequest(operation,input={}){
  const json=(path,body,extra={})=>({path,method:'POST',body:JSON.stringify(body),headers:{'content-type':'application/json',...extra}});
  switch(operation){
+ case 'initializeIdentity':return json('/api/account/onboarding',{});
  case 'draft':{
   const {courseId,title,description,previewText,rightsAttested,creationKey}=input;
   if(typeof creationKey!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(creationKey))throw Error('INVALID_DRAFT_KEY');

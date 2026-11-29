@@ -159,10 +159,17 @@ export function createHostedGovernanceHandler({getEnv=()=>process.env,fetcher=fe
     return denied(404,'NOT_FOUND');
   try {
    const env=getEnv();
-   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true')
+   const readOnlyValue=env?.STUDENT_CREATORS_GOVERNANCE_READ_ONLY;
+   const readOnly=readOnlyValue==='true';
+   const invalidReadOnly=readOnlyValue!==undefined&&readOnlyValue!==''&&
+    readOnlyValue!=='true'&&readOnlyValue!=='false';
+   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||
+      invalidReadOnly||(readOnly&&(env?.STUDENT_CREATORS_STAGING_APPROVED!=='true'||env?.STUDENT_CREATORS_REAL_PAYMENT_ENABLED!=='false'))||
+      (!readOnly&&env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true'))
      return denied(503,'GOVERNANCE_DISABLED');
    const config=readDedicatedSupabaseRuntimeConfig(env,{server:true});
    if(!config)return denied(503,'GOVERNANCE_DISABLED');
+   if(readOnly&&verb==='POST')return denied(503,'GOVERNANCE_READ_ONLY');
    const match=BEARER.exec(request.headers.get('authorization')??'');
    if(!match||match[1].length>8192)return denied(401,'AUTH_REQUIRED');
    const auth=createCurrentSupabaseAuth({url:config.url,publicKey:config.publishableKey,serverKey:config.serverKey,requireStudent:false,fetcher});
@@ -232,7 +239,7 @@ export function createHostedGovernanceHandler({getEnv=()=>process.env,fetcher=fe
      if(!result||typeof result!=='object'||Array.isArray(result))throw fault(503,'GOVERNANCE_PROVIDER_ERROR');
      return respond(['week7_open_incident','week7_propose_retention'].includes(command.name)?201:200,{result});
    }
-   if(path==='permissions')return respond(200,{capabilities});
+   if(path==='permissions')return respond(200,readOnly?{capabilities,readOnly:true}:{capabilities});
    const configs={
      incidents:{table:'governance_incidents',select:'id,category,severity,summary,state,created_at,updated_at',
        fields:[['id'],['category'],['severity'],['summary'],['state'],['created_at','createdAt'],['updated_at','updatedAt']]},

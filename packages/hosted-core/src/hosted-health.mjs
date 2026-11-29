@@ -2,6 +2,7 @@ import {isSafePilotAuthSettings} from './supabase-auth-settings.mjs';
 import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
 import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {inspectWeek1ProviderEnvironment} from './week1-provider-env.mjs';
 
 const digest=value=>createHash('sha256').update(value).digest();
 const safeToken=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{32,128}$/.test(value);
@@ -52,9 +53,12 @@ export function buildHostedHealthRoute({getEnv=()=>process.env,fetcher=fetch}={}
   ]);
   const checks={configuration:true,authPilotSettingsSafe:auth,catalogRead:catalog,serviceSessionRpc:session,
     publicSessionRpcDenied:publicDenied,identityBucketPrivate:identityBucket,mediaBucketPrivate:mediaBucket};
+  const providerReport=inspectWeek1ProviderEnvironment(env);
+  const providerConfiguration={providers:providerReport.providers,issues:providerReport.issues};
   const ok=Object.values(checks).every(Boolean);
   // No claim about provider delivery, enrollment, streaming, payment, scanner,
   // restore, or release readiness. Never echo provider error bodies or secrets.
-  return output(ok?200:503,{status:ok?'foundation_reachable':'degraded',requestId,checks,releaseApproved:false});
+  return output(ok?200:503,{status:ok?'foundation_reachable':'degraded',requestId,checks,
+   providerConfiguration,releaseApproved:false});
  };
 }

@@ -24,7 +24,7 @@ const paths={
 function Icon({name}){return <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;}
 const basePrimary=[
  {href:'/',label:'Home',mobile:'Home',icon:'home'},
- {href:'/search',label:'Explore',mobile:'Explore',icon:'search'},
+ {href:'/shorts',label:'Shorts',mobile:'Shorts',icon:'shorts'},
  {href:'/studio',label:'Creator studio',mobile:'Create',icon:'create'},
  {href:'/communities',label:'Community',mobile:'Community',icon:'community'},
  {href:'/messages',label:'Inbox',mobile:'Inbox',icon:'messages'},
@@ -57,7 +57,7 @@ export default function AppShell({children}){
  const signedIn=session.state==='signed-in';
  const section=hostedAccount?({'/communities':'Community','/create':'Create','/messages':'Inbox'}[path]||''):'';
  const visibleAccount=account.filter(item=>signedIn||item.href==='/account-security');
- const primary=hostedAccount?basePrimary.map(item=>item.href==='/studio'?{...item,href:'/create',label:'Create'}:item.href==='/search'?{...item,href:'/shorts',label:'Shorts',mobile:'Shorts',icon:'shorts'}:item):basePrimary;
+ const primary=hostedAccount?basePrimary.map(item=>item.href==='/studio'?{...item,href:'/create',label:'Create'}:item):basePrimary;
  useEffect(()=>{setOpen(false)},[path]);
  useEffect(()=>{
   if(!open)return;
@@ -80,7 +80,7 @@ export default function AppShell({children}){
   </div></header>
   <div className="app-frame modern-frame">
    <aside className="creator-sidebar" aria-label="Community navigation">
-    <div className="side-section-label">Discover</div>
+    <div className="side-section-label">Watch</div>
     <nav className="side-nav" aria-label="Primary navigation">{primary.slice(0,2).map(item=><NavItem key={item.href} item={item} path={path}/>)}</nav>
     <div className="side-section-label">Your space</div>
     <nav className="side-nav" aria-label="Your workspace">{[...primary.slice(2),...(hostedAccount?[{href:'/notifications',label:'Notifications',icon:'messages'}]:[])].map(item=><NavItem key={item.href} item={item} path={path}/>)}</nav>

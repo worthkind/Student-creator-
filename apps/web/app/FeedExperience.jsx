@@ -19,14 +19,13 @@ function Post({post,onSave,saved,pending,busy,canPlay}){
    <div className="post-content discovery-copy">
      <h3><Link prefetch={false} href={detail}>{post.title}</Link></h3>
      <div className="discovery-byline"><Link prefetch={false} href={'/creators/'+post.creatorId} className="post-handle">{alias(post.creatorId)}</Link><span>{post.institutionName} · {relative(post.publishedAt)}</span></div>
-     <Link prefetch={false} href={'/courses/'+post.courseId} className="post-course">{post.courseCode||'Course'}</Link>
      {!post.hasVideo&&post.previewText&&<p className="discovery-excerpt">{post.previewText}</p>}
    </div>
    <div className="post-actions"><Link prefetch={false} href={detail}>View post</Link>{post.hasVideo&&<Link prefetch={false} href={'/watch/'+post.id}>Watch</Link>}<Link prefetch={false} href={'/messages/'+post.creatorId}>Message creator</Link><button disabled={busy} onClick={()=>onSave(post.id)} type="button" aria-pressed={saved}>{pending?'Updating…':saved?'Saved':'Save'}</button></div>
  </article>;
 }
-export default function FeedExperience({posts=[],courses=[],ready=true}){
- const [tab,setTab]=useState('all'),[campus,setCampus]=useState(''),[query,setQuery]=useState(''),[saved,setSaved]=useState([]),[pending,setPending]=useState(null),[error,setError]=useState(''),[following,setFollowing]=useState([]),[canPlay,setCanPlay]=useState(false),[visibleCount,setVisibleCount]=useState(12),[followingLoading,setFollowingLoading]=useState(false);
+export default function FeedExperience({posts=[],ready=true}){
+ const [tab,setTab]=useState('all'),[campus,setCampus]=useState(''),[saved,setSaved]=useState([]),[pending,setPending]=useState(null),[error,setError]=useState(''),[following,setFollowing]=useState([]),[canPlay,setCanPlay]=useState(false),[visibleCount,setVisibleCount]=useState(12),[followingLoading,setFollowingLoading]=useState(false);
  const followingRequest=useRef(0),saveInProgress=useRef(false);
  useEffect(()=>{
    let active=true;
@@ -42,10 +41,8 @@ export default function FeedExperience({posts=[],courses=[],ready=true}){
    if(tab==='following'&&!following.includes(post.creatorId))return false;
    if(tab==='video'&&!post.hasVideo)return false;
    if(tab==='free'&&(post.priceKobo??0)>0)return false;
-   if(tab==='text'&&post.hasVideo)return false;
-   if(tab==='assignment'&&!/assignment|project|exercise|practical|lab/i.test([post.title,post.description,post.previewText].join(' ')))return false;
-   return [post.title,post.description,post.courseCode,post.courseTitle,post.previewText,post.institutionName].join(' ').toLowerCase().includes(query.trim().toLowerCase());
- }),[tab,query,posts,following,campus]);
+   return true;
+ }),[tab,posts,following,campus]);
  async function selectTab(key){
    const request=++followingRequest.current;
    setTab(key);setError('');setVisibleCount(12);setFollowingLoading(key==='following');
@@ -67,11 +64,10 @@ export default function FeedExperience({posts=[],courses=[],ready=true}){
    finally{saveInProgress.current=false;setPending(null);}
  }
  return <section aria-labelledby="feed-title" className="feed-area">
-   <div className="feed-heading"><div><div className="feed-kicker">EXPLORE THE COMMUNITY</div><h2 id="feed-title">The student feed<span className="heading-spark">✳</span></h2></div><Link href="/studio" className="post-create">＋ Create post</Link></div>
-   <div className="feed-toolbar"><div role="group" aria-label="Filter posts" className="feed-tabs">{[['all','For you'],['following','Following'],['video','Videos'],['free','Free'],['text','Notes'],['assignment','Assignments']].map(([key,label])=><button type="button" key={key} onClick={()=>selectTab(key)} className={tab===key?'active':''} aria-pressed={tab===key}>{label}</button>)}{campuses.length>0&&<select className="feed-campus-select" aria-label="Filter by campus" value={campus} onChange={e=>{setCampus(e.target.value);setVisibleCount(12);}}><option value="">All campuses</option>{campuses.map(name=><option key={name} value={name}>{name}</option>)}</select>}</div><label className="feed-search"><span aria-hidden="true">⌕</span><span className="visually-hidden">Search posts</span><input value={query} onChange={e=>{setQuery(e.target.value);setVisibleCount(12);}} placeholder="Find posts, courses..." maxLength={80}/></label></div>
-   <div className="reference-feed-heading"><h2>{tab==='following'?'Following':tab==='all'?'Discover':'Explore student work'}</h2></div>
+   <div className="feed-heading"><div><h2 id="feed-title">Creator feed<span className="heading-spark">✳</span></h2></div><Link href="/studio" className="post-create">＋ Create post</Link></div>
+   <div className="feed-toolbar"><div role="group" aria-label="Filter posts" className="feed-tabs">{[['all','Latest'],['following','Following'],['video','Videos'],['free','Free to watch']].map(([key,label])=><button type="button" key={key} onClick={()=>selectTab(key)} className={tab===key?'active':''} aria-pressed={tab===key}>{label}</button>)}{campuses.length>0&&<select className="feed-campus-select" aria-label="Filter by campus" value={campus} onChange={e=>{setCampus(e.target.value);setVisibleCount(12);}}><option value="">All campuses</option>{campuses.map(name=><option key={name} value={name}>{name}</option>)}</select>}</div></div>
+   <div className="reference-feed-heading"><h2>{tab==='following'?'Following creators':tab==='all'?'Latest from creators':tab==='video'?'Videos':'Free to watch'}</h2></div>
    {error&&<p className="feed-notice" role="alert">{error} <Link href="/sign-in">Sign in</Link></p>}
-   {!ready?<div className="feed-empty"><h3>Feed temporarily unavailable</h3><p>Please try again later.</p></div>:followingLoading?<p className="status" role="status">Loading followed creators…</p>:shown.length? <><div className="post-stack">{shown.slice(0,visibleCount).map(post=><Post post={post} key={post.id} onSave={save} pending={pending===post.id} busy={pending!==null} saved={saved.includes(post.id)} canPlay={canPlay}/>)}</div>{shown.length>visibleCount&&<div className="feed-more"><button className="secondary-link" type="button" onClick={()=>setVisibleCount(n=>n+12)}>Show more posts</button></div>}</>:<div className="feed-empty"><h3>{posts.length?'No posts match yet':'No published posts yet'}</h3><p>{posts.length?'Try another filter or search.':'Original student work will appear here once it is published.'}</p><div className="empty-buttons"><Link href="/studio" className="creator-btn filled">Share your work ↗</Link><Link href="/search" className="creator-btn outlined">Explore lessons</Link></div></div>}
-   <div className="feed-bottom">A better campus starts with what we share. <span>✺</span></div>
+   {!ready?<div className="feed-empty"><h3>Feed temporarily unavailable</h3><p>Please try again later.</p></div>:followingLoading?<p className="status" role="status">Loading followed creators…</p>:shown.length? <><div className="post-stack">{shown.slice(0,visibleCount).map(post=><Post post={post} key={post.id} onSave={save} pending={pending===post.id} busy={pending!==null} saved={saved.includes(post.id)} canPlay={canPlay}/>)}</div>{shown.length>visibleCount&&<div className="feed-more"><button className="secondary-link" type="button" onClick={()=>setVisibleCount(n=>n+12)}>Show more posts</button></div>}</>:<div className="feed-empty"><h3>{posts.length?'Nothing here yet':'No creator posts yet'}</h3><p>{posts.length?'Try another feed filter.':'Stories, videos and other creator posts will show here when published.'}</p><div className="empty-buttons"><Link href="/studio" className="creator-btn filled">Create a post ↗</Link></div></div>}
  </section>;
 }

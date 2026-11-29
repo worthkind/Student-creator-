@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hostedCreatorRequest,validateIdentityFile,validateVideoFile,validateUploadDestination,putMuxVideo,readMuxStatus} from './hosted-creator-client.mjs';
 const id='11111111-1111-4111-8111-111111111111';
+test('invited onboarding supplies no browser-controlled identity, role or institution',()=>{
+ const request=hostedCreatorRequest('initializeIdentity',{userId:id,institutionId:id,role:'admin'});
+ assert.equal(request.path,'/api/account/onboarding');assert.equal(request.method,'POST');assert.equal(request.body,'{}');
+});
 test('draft request allowlists metadata and uses idempotency header',()=>{
  const r=hostedCreatorRequest('draft',{courseId:id,title:'Title',description:'',previewText:'Excerpt',rightsAttested:true,creationKey:'unique-key-123456',creatorId:id,lessonText:'private'});
  assert.equal(r.path,'/api/lessons/drafts');assert.equal(r.headers['idempotency-key'],'unique-key-123456');

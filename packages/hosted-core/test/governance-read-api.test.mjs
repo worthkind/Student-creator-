@@ -17,7 +17,7 @@ function request(path,headers={}) {
    authorization:'Bearer '+goodToken,...headers
  }});
 }
-function simulate({staff=true,roles=['governance_owner'],authenticatedId=staffId,confirmed=true,fail=false,session=true}={}){
+function simulate({staff=true,roles=['governance_owner'],authenticatedId=staffId,confirmed=true,fail=false,session=true,envPatch={}}={}){
  const calls=[];
  async function fetcher(input,options={}){
   if(fail)throw new Error('Synthetic server private credential failure');
@@ -41,8 +41,10 @@ function simulate({staff=true,roles=['governance_owner'],authenticatedId=staffId
    reason:'Private incident evidence not to return'}]);
   throw Error('Unexpected mock provider access: '+u.pathname);
  }
- return {handler:createHostedGovernanceHandler({getEnv:()=>({...env}),fetcher}),calls};
+ return {handler:createHostedGovernanceHandler({getEnv:()=>({...env,...envPatch}),fetcher}),calls};
 }
+const readOnlyEnv={STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'true',
+ STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'};
 test('disabled hosted governance does not contact Supabase at all',async()=>{
  const calls=[];
  const handler=createHostedGovernanceHandler({getEnv:()=>({...env,STUDENT_CREATORS_GOVERNANCE_ENABLED:'false'}),
@@ -51,6 +53,84 @@ test('disabled hosted governance does not contact Supabase at all',async()=>{
  assert.equal(response.status,503);
  assert.equal(calls.length,0);
  assert.equal((await response.json()).error,'GOVERNANCE_DISABLED');
+});
+test('approved read-only test mode serves existing GET routes to scoped staff',async()=>{
+ const x=simulate({roles:['governance_owner'],envPatch:readOnlyEnv});
+ const permissions=await x.handler(request('permissions'),{segments:['permissions']});
+ assert.equal(permissions.status,200);
+ const permissionsBody=await permissions.json();
+ assert.deepEqual(permissionsBody.capabilities,['audit.read','community.moderate','content.moderate','copyright.review','dashboard.read','finance.review','incident.read','incident.write','privacy.review','retention.propose','retention.review','staff.assign','verification.review']);
+ assert.equal(permissionsBody.readOnly,true);
+ const dashboard=await x.handler(request('dashboard'),{segments:['dashboard']});
+ assert.equal(dashboard.status,200);
+ assert.equal((await dashboard.json()).dashboard.livePayoutsEnabled,false);
+ assert.ok(x.calls.length>0);
+});
+test('read-only GETs retain anonymous, revoked, inactive-staff and capability denials',async()=>{
+ const anonymous=simulate({envPatch:readOnlyEnv});
+ assert.equal((await anonymous.handler(new Request('https://app.example.test/api/governance/permissions'),{segments:['permissions']})).status,401);
+ const revoked=simulate({session:false,envPatch:readOnlyEnv});
+ assert.equal((await revoked.handler(request('permissions'),{segments:['permissions']})).status,401);
+ assert.equal(revoked.calls.some(c=>c.url.includes('/rest/v1/platform_staff')),false);
+ const inactive=simulate({staff:false,envPatch:readOnlyEnv});
+ assert.equal((await inactive.handler(request('dashboard'),{segments:['dashboard']})).status,403);
+ assert.equal(inactive.calls.some(c=>c.url.includes('/rest/v1/governance_staff_role_grants')),false);
+ const scoped=simulate({roles:['verification_reviewer'],envPatch:readOnlyEnv});
+ assert.equal((await scoped.handler(request('incidents'),{segments:['incidents']})).status,403);
+});
+test('invalid explicit read-only profiles fail before provider access',async()=>{
+ for(const patch of [
+  {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'false',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'},
+  {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},
+  {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'TRUE',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'},
+  {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'typo',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'}
+ ]){
+  const x=simulate({envPatch:{...readOnlyEnv,...patch,STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'false'}});
+  const response=await x.handler(request('permissions'),{segments:['permissions']});
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).error,'GOVERNANCE_DISABLED');
+  assert.equal(x.calls.length,0);
+ }
+});
+test('every registered POST command is rejected in read-only mode before provider access',async()=>{
+ const commandPaths=[
+  ['finance','payouts',otherId,'transfer'],['finance','payout-transfers'],['finance','payout-liabilities'],
+  ['finance','payouts'],['finance','payouts',otherId,'review'],['privacy','fulfilment'],
+  ['privacy','requests',otherId,'record-fulfilment'],['privacy','fulfilment',otherId,'record'],
+  ['privacy','requests',otherId,'confirm-fulfilment'],['privacy','fulfilment',otherId,'confirm'],
+  ['retention',otherId,'recommend'],['finance','access-reviews'],['finance','access-reviews',otherId,'resolve'],
+  ['identity','manual-revalidation'],['identity','requests',otherId,'review'],['copyright','claims'],
+  ['copyright','claims',otherId,'review'],['finance','report'],['privacy','requests'],
+  ['privacy','requests',otherId,'review'],['identity','queue'],['identity','revalidation'],
+  ['identity','appeals'],['identity','appeals',otherId,'review'],['learning','disputes'],
+  ['learning','refunds'],['learning','disputes',otherId,'resolve'],['learning','refunds',otherId,'record'],
+  ['incidents'],['retention'],['roles','assign'],['roles','revoke'],
+  ['incidents',otherId,'transition'],['retention',otherId,'reject']
+ ];
+ for(const paystackTestEnabled of ['true','false']){
+  for(const segments of commandPaths){
+   const x=simulate({envPatch:{...readOnlyEnv,STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:paystackTestEnabled}});
+   const response=await x.handler(new Request('https://app.example.test/api/governance/'+segments.join('/'),{
+    method:'POST',headers:{authorization:'Bearer '+goodToken,'content-type':'application/json'},body:'{}'
+   }),{segments});
+   assert.equal(response.status,503,`${segments.join('/')} with PAYSTACK_TEST_ENABLED=${paystackTestEnabled}`);
+   assert.equal((await response.json()).error,'GOVERNANCE_READ_ONLY',`${segments.join('/')} with PAYSTACK_TEST_ENABLED=${paystackTestEnabled}`);
+   assert.equal(x.calls.length,0,`${segments.join('/')} with PAYSTACK_TEST_ENABLED=${paystackTestEnabled}`);
+  }
+ }
+});
+test('unset and false read-only flags preserve normal mode; test payments remain excluded',async()=>{
+ const normal=simulate();
+ const normalPermissions=await normal.handler(request('permissions'),{segments:['permissions']});
+ assert.equal(normalPermissions.status,200);
+ assert.equal(Object.hasOwn(await normalPermissions.json(),'readOnly'),false);
+ const explicitlyFalse=simulate({envPatch:{STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'false'}});
+ assert.equal((await explicitlyFalse.handler(request('permissions'),{segments:['permissions']})).status,200);
+ const testPayments=simulate({envPatch:{STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'}});
+ const response=await testPayments.handler(request('permissions'),{segments:['permissions']});
+ assert.equal(response.status,503);
+ assert.equal((await response.json()).error,'GOVERNANCE_DISABLED');
+ assert.equal(testPayments.calls.length,0);
 });
 test('authenticated active staff gets only stored role capabilities; metadata has no effect',async()=>{
  const {handler,calls}=simulate({roles:['verification_reviewer']});
