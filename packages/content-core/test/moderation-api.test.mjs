@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createModerationHandler,createSupabaseModerationDependencies} from '../src/moderation-api.mjs';
-import {buildModerationRoute} from '../src/route-factory.mjs';
 import {createCurrentSupabaseAuth} from '../../hosted-core/src/supabase-current-auth.mjs';
+import {buildModerationRoute} from '../src/route-factory.mjs';
 const staffId='77777777-7777-4777-8777-777777777777';
 const creatorId='11111111-1111-4111-8111-111111111111';
 const lessonId='55555555-5555-4555-8555-555555555555';

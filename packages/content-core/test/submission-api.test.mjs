@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createReviewSubmissionHandler,createSupabaseSubmissionDependencies} from '../src/submission-api.mjs';
-import {buildReviewSubmissionRoute} from '../src/route-factory.mjs';
 import {createCurrentSupabaseAuth} from '../../hosted-core/src/supabase-current-auth.mjs';
+import {buildReviewSubmissionRoute} from '../src/route-factory.mjs';
 const user='11111111-1111-4111-8111-111111111111', school='22222222-2222-4222-8222-222222222222', lesson='55555555-5555-4555-8555-555555555555';
 const makeRequest=(headers={})=>new Request(`https://school.example/api/lessons/${lesson}/submit`,{method:'POST',headers:{authorization:'Bearer user-token',...headers}});
 function setup(overrides={}){
