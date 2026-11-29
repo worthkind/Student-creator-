@@ -99,8 +99,7 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await expect(page.getByRole('dialog',{name:'Search Student Creators'})).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(page.getByRole('dialog',{name:'Search Student Creators'})).toBeHidden();
- await expect(page.getByRole('complementary',{name:'Available night class'})).toContainText(sessions[0].title);
- await page.getByRole('button',{name:'Dismiss night class announcement'}).click();
+ await expect(page.getByRole('heading',{name:sessions[0].title})).toHaveCount(0);
  await expect(page.getByRole('complementary',{name:'Available night class'})).toHaveCount(0);
  await page.reload();
  await expect(page.getByRole('complementary',{name:'Available night class'})).toHaveCount(0);

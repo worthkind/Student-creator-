@@ -254,8 +254,8 @@ test('synthetic creator, moderator and viewer journey keeps media access server-
     expect(bounds.width).toBeLessThanOrEqual(360);
     expect(Math.abs(bounds.width/bounds.height-16/9)).toBeLessThan(0.03);
     expect(await viewerPage.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
-    await expect(viewerPage.getByRole('button',{name:'Free',exact:true})).toBeVisible();
-    await viewerPage.getByRole('button',{name:'Free',exact:true}).click();
+    await expect(viewerPage.getByRole('button',{name:'Free to watch',exact:true})).toBeVisible();
+    await viewerPage.getByRole('button',{name:'Free to watch',exact:true}).click();
     await expect(feedCard).toBeVisible();
     await viewerPage.setViewportSize({width:1280,height:800});
     await viewerPage.goto(`/lessons/${lessonId}`);
