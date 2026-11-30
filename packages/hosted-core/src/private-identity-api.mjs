@@ -68,11 +68,15 @@ export function createIdentityEvidenceHandler({auth,store,storage}={}){
    const bytes=await readBoundedIdentityBytes(request);
    if(!validBytes(bytes,mime))return json(422,{error:'IDENTITY_FILE_TYPE_INVALID'});
    const digest=sha256(bytes);
+   const current=await auth.getUser(token);
+   if(current?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
    const reserved=await store.reserve({owner:user.id,requestId,mime,bytes:bytes.length,digest});
    if(!reserved)return json(404,{error:'EVIDENCE_NOT_FOUND'});
    if(reserved.conflict===true)return json(409,{error:'EVIDENCE_ALREADY_RESERVED'});
    const key=validateObject(reserved,user.id,requestId,mime);
    if(reserved.state==='reserved'){
+    const current=await auth.getUser(token);
+    if(current?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
     await storage.writeImmutable(key,mime,bytes,digest);
     if(await store.markUploaded({owner:user.id,requestId,uploadId:reserved.id,digest})!==true)throw unavailable();
    }else if(!['quarantined','clean','malicious','inconclusive'].includes(reserved.state))throw unavailable();

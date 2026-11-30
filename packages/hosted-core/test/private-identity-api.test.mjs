@@ -35,6 +35,22 @@ test('same reserved upload retries safely; different file cannot overwrite',asyn
  const conflict=fixture({reservation:{conflict:true}});assert.equal((await conflict.handler(req(),{requestId})).status,409);
  assert.equal(conflict.calls.length,1);
 });
+test('upload revalidates the current session before reservation and immutable storage writes',async()=>{
+ for(const [revokedAt,expectedCalls] of [[2,[]],[3,['reserve']]]){
+  let authChecks=0;const calls=[];
+  const handler=createIdentityEvidenceHandler({
+   auth:{getUser:async()=>++authChecks===revokedAt?null:{id:owner}},
+   store:{
+    reserve:async()=>{calls.push('reserve');return {id:upload,objectKey:key,state:'reserved'};},
+    markUploaded:async()=>{calls.push('mark');return true;}
+   },
+   storage:{writeImmutable:async()=>{calls.push('write');}}
+  });
+  const response=await handler(req(),{requestId});
+  assert.equal(response.status,401);
+  assert.deepEqual(calls,expectedCalls);
+ }
+});
 test('review object must be explicitly authorized and match immutable digest, never inline',async()=>{
  const denied=fixture();assert.equal((await denied.handler(req({method:'GET'}),{requestId})).status,404);assert.equal(denied.calls.length,1);
  const metadata={id:upload,ownerId:owner,objectKey:key,mime:'application/pdf',bytes:file.length,digest:sha256(file)};
