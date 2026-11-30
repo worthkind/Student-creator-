@@ -36,6 +36,12 @@ export function createAccountStateHandler({env=process.env,fetcher=fetch,getConf
     if(!Array.isArray(rows)||rows.length!==requests.length||rows.some(row=>!row||!requestIds.has(row.request_id)||!(row.evidence_state===null||['reserved','quarantined','clean','malicious','inconclusive'].includes(row.evidence_state))))throw Error('INVALID_IDENTITY_STATUS');
     for(const row of rows){if(evidence.has(row.request_id))throw Error('DUPLICATE_IDENTITY_STATUS');evidence.set(row.request_id,row.evidence_state);}
    }
+   // Each read is separately authorized; discard the assembled snapshot if
+   // the session or its privileges changed before the response is released.
+   const finalState=await read('rpc/social_session_state',{},true);
+   if(finalState?.userId!==actor.id||['active','student','admin'].some(k=>typeof finalState[k]!=='boolean'))throw Error('INVALID_STATE');
+   if(!finalState.active)return reply(401,{error:'AUTH_REQUIRED'});
+   if(finalState.student!==state.student||finalState.admin!==state.admin)throw Error('ACCOUNT_STATE_CHANGED');
    const p=profile[0];return reply(200,{userId:actor.id,student:state.student,admin:state.admin,profile:p?{displayName:p.display_name,institutionId:p.institution_id,verifiedAt:p.verified_at,suspended:p.suspended}:null,creatorProfile:creatorProfile[0]?{handle:creatorProfile[0].handle,displayName:creatorProfile[0].display_name,bio:creatorProfile[0].bio}:null,requests:requests.map(x=>({id:x.id,method:x.method,status:x.status,expiresAt:x.expires_at,createdAt:x.created_at,...(identityStatus==='true'?{evidenceState:evidence.get(x.id)}:{})})),drafts:drafts.map(x=>({id:x.id,title:x.title,description:x.description,previewText:x.preview_text,status:x.status,courseId:x.course_id,createdAt:x.created_at}))});
   }catch{return reply(503,{error:'ACCOUNT_UNAVAILABLE'});}
  };
