@@ -116,8 +116,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/auth_email_delivery.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0016_week01_hosted_auth_lifecycle.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/hosted_auth_lifecycle.sql
+          psql -v ON_ERROR_STOP=1 -f db/production/0021_invited_identity_onboarding.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/invited_identity_onboarding.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0018_week01_session_aware_rls.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/session_aware_rls.sql
+          psql -v ON_ERROR_STOP=1 -f db/production/0022_private_identity_owner_status.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_identity_owner_status.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0015_week05_hosted_test_commerce.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/week05_test_commerce.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0016_week05_charge_inbox.sql
@@ -263,6 +267,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/watch_coverage.sql
           psql -1 -v ON_ERROR_STOP=1 -f db/production/0020_creator_retention_and_watch_export.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/creator_retention_and_watch_export.sql
+
+      - name: Verify concurrent invited identity initialization in isolated PostgreSQL
+        run: bash tasks/W01-invited-onboarding/test-concurrent-initializers.sh
 
       - name: Restore disposable PostgreSQL backup into isolated database
         env:
