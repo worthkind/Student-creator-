@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-const BASE='http://localhost:3000',actor='11111111-1111-4111-8111-111111111111',course='22222222-2222-4222-8222-222222222222',lesson='33333333-3333-4333-8333-333333333333',order='44444444-4444-4444-8444-444444444444';
+const BASE=process.env.PLAYWRIGHT_BASE_URL||'http://localhost:3000',actor='11111111-1111-4111-8111-111111111111',course='22222222-2222-4222-8222-222222222222',lesson='33333333-3333-4333-8333-333333333333',order='44444444-4444-4444-8444-444444444444';
 test('identity status survives page reload and never treats a clean scan as verification',async({browser})=>{
  const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
  const page=await context.newPage();let evidenceState='reserved';
@@ -67,6 +67,9 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await page.addInitScript(({actor,lesson})=>{localStorage.setItem('student-creators:resume:'+actor+':'+lesson,'65');Object.defineProperty(navigator,'share',{value:undefined,configurable:true});},{actor,lesson});
  await page.goto('/');
  await expect(page.getByRole('region',{name:'Continue watching'}).getByRole('link')).toContainText('Resume at 1:05');
+ await expect(page.getByRole('textbox',{name:'Search visible posts',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Play Worthkind introduction',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Live',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Your campus',exact:true}).click();
  await expect(page.getByRole('button',{name:'Your campus',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('link',{name:'Isolated original content',exact:true})).toBeVisible();
@@ -93,7 +96,8 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await page.goto('/create');
  await expect(page.getByRole('link',{name:/Upload a video/})).toHaveAttribute('href','/studio?format=video#studio-create');
  await expect(page.getByRole('link',{name:/Create a short/})).toHaveAttribute('href','/studio?format=short#studio-create');
- await expect(page.getByRole('link',{name:/Go live/})).toHaveAttribute('href','/classes');
+ await expect(page.locator('.create-options [aria-disabled=true]').filter({hasText:'Go live'})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Go live/})).toHaveCount(0);
  await page.goto('/');
  await page.getByRole('button',{name:'Search Student Creators',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Search Student Creators'})).toBeVisible();
@@ -124,7 +128,9 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await expect(page.getByRole('button',{name:'Join discussion'})).toBeVisible();
  await expect(page.getByText('Original isolated question',{exact:true})).toHaveCount(0);
  await page.goto('/search?q=Python&courseId='+course);
- await expect(page.getByLabel('Search published content')).toHaveValue('Python');
+ await expect(page.getByLabel('Search published content')).toHaveCount(0);
+ await expect(page.locator('main').getByRole('searchbox')).toHaveCount(0);
+ await expect(page.getByText('Results for “Python”',{exact:true})).toBeVisible();
  await expect(page.locator('.viewer-search-page .watch-catalog')).toBeVisible();
  await page.getByRole('navigation',{name:'Search categories'}).getByRole('link',{name:'Videos'}).click();
  await expect(page.getByRole('link',{name:'Isolated original content',exact:true})).toBeVisible();
