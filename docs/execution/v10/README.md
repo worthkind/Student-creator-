@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Independent cumulative review found three Important block/contact regressions; [executed reproductions and corrections](../Q1_CONTACT_ISOLATION_2026-12-03.md) restore bilateral text-body isolation, broadcast participant revocation eligibility and canonical text-only follow/contact. Final-graph SQL/restore checks and 795 Node cases pass. Review follow-up, publication and exact-head CI must be evidenced separately, not inferred from object uploads or historical green checks.
+
 Q1 update: [nonfinancial social/staff runtime](../Q1_NONFINANCIAL_RUNTIME_2026-12-03.md). Scoped nonfinancial operations no longer depend on unrelated payment flags; financial/paid-learning operations retain their legacy restrictions. Approved staging supports scoped identity review without pretending to be production. Local evidence: 795 Node, 34 targeted, 17 database steps/two restores, web build and 12 creator-browser cases. Independent review and exact-head CI must be recorded separately; no quarter was accepted.
 
 Q1 runtime update: [independent media mode](../Q1_MEDIA_MODE_2026-12-02.md). The shared selector is wired through web and Mux source/playback/worker boundaries; deployment labels no longer force an explicitly selected media domain. This does not complete financial-action/domain separation or imply hosted operation.

@@ -39,6 +39,18 @@ DO $$ DECLARE v jsonb; BEGIN
  IF public.creator_broadcast_command(jsonb_build_object('action','remove','id',current_setting('fixture.broadcast_id'),'userId','bc000000-0000-4000-8000-000000000001')) IS NOT NULL THEN RAISE EXCEPTION 'foreign removal allowed'; END IF;
 END $$;
 RESET ROLE;
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES
+ ('bc000000-0000-4000-8000-000000000002','bc000000-0000-4000-8000-000000000001');
+DO $$ DECLARE host_identity text:='student-bc000000-0000-4000-8000-000000000001-session-bc000000-0000-4000-8000-000000000001'; viewer_identity text:='student-bc000000-0000-4000-8000-000000000002-session-bc000000-0000-4000-8000-000000000002'; BEGIN
+ IF public.authorize_creator_broadcast_participants(current_setting('fixture.broadcast_id')::uuid,ARRAY[host_identity,viewer_identity]) IS DISTINCT FROM jsonb_build_array(host_identity) THEN RAISE EXCEPTION 'Contact-blocked broadcast viewer remains authorized'; END IF;
+END $$;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='bc000000-0000-4000-8000-000000000002' AND blocked_id='bc000000-0000-4000-8000-000000000001';
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES
+ ('bc000000-0000-4000-8000-000000000001','bc000000-0000-4000-8000-000000000002');
+DO $$ DECLARE host_identity text:='student-bc000000-0000-4000-8000-000000000001-session-bc000000-0000-4000-8000-000000000001'; viewer_identity text:='student-bc000000-0000-4000-8000-000000000002-session-bc000000-0000-4000-8000-000000000002'; BEGIN
+ IF public.authorize_creator_broadcast_participants(current_setting('fixture.broadcast_id')::uuid,ARRAY[host_identity,viewer_identity]) IS DISTINCT FROM jsonb_build_array(host_identity) THEN RAISE EXCEPTION 'Creator-blocked broadcast viewer remains authorized'; END IF;
+END $$;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='bc000000-0000-4000-8000-000000000001' AND blocked_id='bc000000-0000-4000-8000-000000000002';
 DO $$ BEGIN
  IF has_table_privilege('authenticated','student_broadcast_private.removals','INSERT') OR has_table_privilege('authenticated','student_broadcast_private.removals','SELECT') THEN RAISE EXCEPTION 'removal table exposed'; END IF;
 END $$;

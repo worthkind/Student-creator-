@@ -1,5 +1,7 @@
 # V10 integration contracts and connection gates
 
+Contact isolation correction: [cumulative review fixes](../Q1_CONTACT_ISOLATION_2026-12-03.md). Authenticated text previews/body/engagement and broadcast participant reconciliation deny either-direction contact blocks. Existing follow and opt-in first-contact/block operations now recognize canonical visible text work without exposing private/unpurchased bodies or discarding campus sellers. Routes, JSON shapes, sender receipts and financial gates are unchanged; provider-backed removal and hosted installation remain separate evidence requirements.
+
 Nonfinancial runtime contract: [social/governance correction](../Q1_NONFINANCIAL_RUNTIME_2026-12-03.md). Existing social POST JSON/bearer/current-session contracts and staff capability/RPC contracts remain unchanged. Explicit nonfinancial social operations and approved-runtime nonfinancial governance no longer depend on payment selection. Financial/paid-learning operations retain their original profile restrictions; unknown social operations fail closed when that profile is blocked. Read-only governance still denies all POSTs before provider access. No checkout or financial permission is introduced.
 
 Q1 update: [general media contracts, local evidence and activation gates](GENERAL_MEDIA_2026-12-02.md). The existing draft endpoint now has an explicitly gated nullable course context; general discovery, private media authorization and commerce keep their existing actor/access contracts. No hosted schema or runtime flag was changed.

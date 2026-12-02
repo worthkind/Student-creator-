@@ -315,6 +315,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/general_creator_media.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/live_payment_contract.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/paid_text_commerce.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/canonical_text_engagement.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_removals.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_audience_permissions.sql
 
       - name: Verify canonical actor-wide comment quota under concurrent posts
         run: PGDATABASE=campus_ci_live bash tasks/W04-social/test-concurrent-creator-comment-quota.sh

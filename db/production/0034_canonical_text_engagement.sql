@@ -346,6 +346,71 @@ $$;
 REVOKE ALL ON FUNCTION student_social_private.creator_has_visible_text_work(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION student_social_private.creator_has_visible_text_work(uuid) TO authenticated;
 
+CREATE OR REPLACE FUNCTION student_social_private.follow_action(_creator uuid,_enabled boolean)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE actor uuid:=auth.uid(); changed integer;
+BEGIN
+ IF NOT student_social_private.active_session() OR NOT public.affiliation_eligible(actor) THEN RAISE EXCEPTION 'STUDENT_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF _creator IS NULL OR _creator=actor OR _enabled IS NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('student-social-follow:'||actor::text,0));
+ IF NOT _enabled THEN
+  DELETE FROM public.social_creator_follows WHERE follower_id=actor AND creator_id=_creator;
+ ELSE
+  IF NOT student_social_private.preview_allowed(_creator) OR NOT (public.creator_has_approved_public_work(_creator) OR student_social_private.creator_has_visible_text_work(_creator)) THEN RAISE EXCEPTION 'CREATOR_UNAVAILABLE' USING ERRCODE='42501'; END IF;
+  IF EXISTS(SELECT 1 FROM public.social_creator_follows WHERE follower_id=actor AND creator_id=_creator) THEN RETURN jsonb_build_object('following',true,'replayed',true); END IF;
+  IF (SELECT count(*) FROM public.audit_events WHERE actor_id=actor AND action='social.creator.followed' AND created_at>clock_timestamp()-interval '1 hour')>=60 THEN RAISE EXCEPTION 'FOLLOW_RATE_LIMIT' USING ERRCODE='P0001'; END IF;
+  INSERT INTO public.social_creator_follows(follower_id,creator_id) VALUES(actor,_creator) ON CONFLICT DO NOTHING;
+ END IF;
+ GET DIAGNOSTICS changed=ROW_COUNT;
+ IF changed>0 THEN INSERT INTO public.audit_events(actor_id,action,target_kind,target_id) VALUES(actor,CASE WHEN _enabled THEN 'social.creator.followed' ELSE 'social.creator.unfollowed' END,'creator',_creator); END IF;
+ RETURN jsonb_build_object('following',_enabled,'replayed',changed=0);
+END $$;
+REVOKE ALL ON FUNCTION student_social_private.follow_action(uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION student_social_private.follow_action(uuid,boolean) TO authenticated;
+
+CREATE OR REPLACE FUNCTION student_social_private.message_action(_action text,_peer uuid,_body text,_enabled boolean,_ids uuid[])
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE actor uuid:=auth.uid(); message_id uuid; changed integer; at_time timestamptz; contact boolean;
+BEGIN
+ IF NOT student_social_private.active_session() OR NOT public.affiliation_eligible(actor) THEN RAISE EXCEPTION 'STUDENT_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF _action='preference' THEN
+  IF _enabled IS NULL OR _peer IS NOT NULL OR _body IS NOT NULL OR _ids IS NOT NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+  INSERT INTO public.social_message_preferences(user_id,allow_messages) VALUES(actor,_enabled) ON CONFLICT(user_id) DO UPDATE SET allow_messages=excluded.allow_messages;
+  RETURN jsonb_build_object('allowMessages',_enabled);
+ END IF;
+ IF _peer IS NULL OR _peer=actor THEN RAISE EXCEPTION 'INVALID_PEER' USING ERRCODE='22023'; END IF;
+ IF _action='read' THEN
+  IF _ids IS NULL OR cardinality(_ids) NOT BETWEEN 1 AND 100 OR _body IS NOT NULL OR _enabled IS NOT NULL OR (SELECT count(DISTINCT identity) FROM unnest(_ids) AS identity)<>cardinality(_ids) THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+  IF (SELECT count(*) FROM public.social_messages message WHERE message.id=ANY(_ids) AND message.sender_id=_peer AND message.recipient_id=actor)<>cardinality(_ids) THEN RAISE EXCEPTION 'MESSAGE_NOT_FOUND' USING ERRCODE='P0002'; END IF;
+  INSERT INTO public.social_message_reads(message_id,recipient_id) SELECT identity,actor FROM unnest(_ids) AS identity ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS changed=ROW_COUNT;
+  RETURN jsonb_build_object('marked',changed);
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('student-social-pair:'||least(actor,_peer)::text||':'||greatest(actor,_peer)::text,0));
+ SELECT EXISTS(SELECT 1 FROM public.social_messages message WHERE (message.sender_id=actor AND message.recipient_id=_peer) OR (message.sender_id=_peer AND message.recipient_id=actor)) INTO contact;
+ IF _action IN ('block','unblock') THEN
+  IF _body IS NOT NULL OR _enabled IS NOT NULL OR _ids IS NOT NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+  IF _action='block' THEN
+   IF NOT contact AND NOT public.creator_has_approved_public_work(_peer) AND NOT student_social_private.creator_has_visible_text_work(_peer) AND NOT student_campus_private.seller_visible(_peer,actor) THEN RAISE EXCEPTION 'CONTACT_UNAVAILABLE' USING ERRCODE='42501'; END IF;
+   INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES(actor,_peer) ON CONFLICT DO NOTHING;
+  ELSE
+   DELETE FROM public.social_contact_blocks WHERE blocker_id=actor AND blocked_id=_peer;
+  END IF;
+  RETURN jsonb_build_object('blocked',_action='block');
+ END IF;
+ IF _action IS DISTINCT FROM 'send' OR _body IS NULL OR length(btrim(_body)) NOT BETWEEN 1 AND 2000 OR _enabled IS NOT NULL OR _ids IS NOT NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ IF NOT public.affiliation_eligible(_peer) OR EXISTS(SELECT 1 FROM public.creator_restrictions restriction WHERE restriction.creator_id=_peer AND restriction.viewer_id=actor AND restriction.deny_message)
+  OR EXISTS(SELECT 1 FROM public.social_contact_blocks block WHERE (block.blocker_id=actor AND block.blocked_id=_peer) OR (block.blocker_id=_peer AND block.blocked_id=actor))
+  OR NOT (EXISTS(SELECT 1 FROM public.social_messages message WHERE message.sender_id=_peer AND message.recipient_id=actor)
+   OR ((public.creator_has_approved_public_work(_peer) OR student_social_private.creator_has_visible_text_work(_peer) OR student_campus_private.seller_visible(_peer,actor)) AND EXISTS(SELECT 1 FROM public.social_message_preferences preference WHERE preference.user_id=_peer AND preference.allow_messages))) THEN RAISE EXCEPTION 'RECIPIENT_UNAVAILABLE' USING ERRCODE='42501'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('student-social-sender:'||actor::text,0));
+ IF (SELECT count(*) FROM public.social_messages message WHERE message.sender_id=actor AND message.created_at>clock_timestamp()-interval '1 hour')>=30 THEN RAISE EXCEPTION 'MESSAGE_RATE_LIMIT' USING ERRCODE='P0001'; END IF;
+ INSERT INTO public.social_messages(sender_id,recipient_id,body) VALUES(actor,_peer,btrim(_body)) RETURNING id,created_at INTO message_id,at_time;
+ RETURN jsonb_build_object('id',message_id,'senderId',actor,'recipientId',_peer,'body',btrim(_body),'createdAt',at_time);
+END $$;
+REVOKE ALL ON FUNCTION student_social_private.message_action(text,uuid,text,boolean,uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION student_social_private.message_action(text,uuid,text,boolean,uuid[]) TO authenticated;
+
 CREATE FUNCTION student_social_private.discover_with_posts(_mode text,_q text,_institution uuid,_course uuid,_topic uuid,_limit integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid(); school uuid; result jsonb; term text;

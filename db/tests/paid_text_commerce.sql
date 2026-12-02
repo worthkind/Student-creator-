@@ -110,6 +110,20 @@ DO $$ DECLARE r jsonb:=pg_temp.paid_read(); BEGIN
 END $$;
 RESET ROLE;
 -- Closing new sales does not revoke existing purchases. Blocks and reversals do.
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('f3510000-0000-4000-8000-000000000002','f3510000-0000-4000-8000-000000000001');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('f3510000-0000-4000-8000-000000000002');
+DO $$ BEGIN IF jsonb_array_length(pg_temp.paid_read())<>0 THEN RAISE EXCEPTION 'Contact-blocked paid text body exposed'; END IF; END $$;
+RESET ROLE;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='f3510000-0000-4000-8000-000000000002' AND blocked_id='f3510000-0000-4000-8000-000000000001';
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('f3510000-0000-4000-8000-000000000001','f3510000-0000-4000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN IF jsonb_array_length(pg_temp.paid_read())<>0 THEN RAISE EXCEPTION 'Creator contact block failed to hide paid body'; END IF; END $$;
+RESET ROLE;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='f3510000-0000-4000-8000-000000000001' AND blocked_id='f3510000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+DO $$ DECLARE result jsonb:=pg_temp.paid_read(); BEGIN IF result->0->>'body'<>'Synthetic hidden manuscript' THEN RAISE EXCEPTION 'Unblocking lost valid paid access'; END IF; END $$;
+RESET ROLE;
 INSERT INTO public.creator_restrictions(creator_id,viewer_id,deny_view) VALUES('f3510000-0000-4000-8000-000000000001','f3510000-0000-4000-8000-000000000002',true);
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.actor('f3510000-0000-4000-8000-000000000002');

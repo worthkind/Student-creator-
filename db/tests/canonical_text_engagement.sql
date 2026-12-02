@@ -21,6 +21,7 @@ INSERT INTO public.governance_staff_role_grants(user_id,role) VALUES
  ('f4510000-0000-4000-8000-000000000001','content_moderator'),
  ('f4510000-0000-4000-8000-000000000004','content_moderator');
 UPDATE student_text_private.activation SET enabled=true,commerce_enabled=true WHERE singleton;
+UPDATE student_social_private.message_idempotency_policy SET enabled=true WHERE singleton;
 CREATE FUNCTION pg_temp.canonical_actor(_number integer) RETURNS void LANGUAGE plpgsql AS $$ BEGIN
  PERFORM set_config('request.jwt.claim.sub','f4510000-0000-4000-8000-'||lpad(_number::text,12,'0'),true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('request.jwt.claim.sub'),'role','authenticated','session_id',current_setting('request.jwt.claim.sub'))::text,true);
@@ -28,9 +29,55 @@ END $$;
 INSERT INTO student_text_private.posts(id,creator_id,title,body,category,visibility,status,reviewer_id,reviewed_at,published_at,price_kobo) VALUES
  ('f4530000-0000-4000-8000-000000000001','f4510000-0000-4000-8000-000000000001','Canonical story','Original canonical free story','stories','students','published','f4510000-0000-4000-8000-000000000004',now(),now(),0),
  ('f4530000-0000-4000-8000-000000000002','f4510000-0000-4000-8000-000000000001','Private story','Private original story','stories','private','published','f4510000-0000-4000-8000-000000000004',now(),now(),0),
- ('f4530000-0000-4000-8000-000000000003','f4510000-0000-4000-8000-000000000001','Paid story','Secret paid manuscript','stories','students','published','f4510000-0000-4000-8000-000000000004',now(),now(),20000);
+ ('f4530000-0000-4000-8000-000000000003','f4510000-0000-4000-8000-000000000001','Paid story','Secret paid manuscript','stories','students','published','f4510000-0000-4000-8000-000000000004',now(),now(),20000),
+ ('f4530000-0000-4000-8000-000000000004','f4510000-0000-4000-8000-000000000005','Private-only creator','Private-only original story','stories','private','published','f4510000-0000-4000-8000-000000000004',now(),now(),0),
+ ('f4530000-0000-4000-8000-000000000005','f4510000-0000-4000-8000-000000000005','Paid-only public work','Unpurchased original story','stories','students','published','f4510000-0000-4000-8000-000000000004',now(),now(),20000);
+INSERT INTO public.social_message_preferences(user_id,allow_messages) VALUES
+ ('f4510000-0000-4000-8000-000000000001',true),('f4510000-0000-4000-8000-000000000005',true);
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.canonical_actor(2);
+DO $$ DECLARE failures text[]:=ARRAY[]::text[]; result jsonb; BEGIN
+ IF public.creator_has_approved_public_work('f4510000-0000-4000-8000-000000000001') THEN RAISE EXCEPTION 'Text-only fixture has legacy media'; END IF;
+ BEGIN
+  result:=public.social_follow_action('f4510000-0000-4000-8000-000000000001',true);
+  IF result->>'following' IS DISTINCT FROM 'true' OR public.social_follow_action('f4510000-0000-4000-8000-000000000001',true)->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Text-only follow replay failed'; END IF;
+ EXCEPTION WHEN insufficient_privilege THEN failures:=array_append(failures,'follow: '||SQLERRM); END;
+ BEGIN
+  result:=public.social_message_action('block','f4510000-0000-4000-8000-000000000001');
+  IF result->>'blocked' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Text-only pre-contact block failed'; END IF;
+  PERFORM public.social_message_action('unblock','f4510000-0000-4000-8000-000000000001');
+ EXCEPTION WHEN insufficient_privilege THEN failures:=array_append(failures,'pre-contact block: '||SQLERRM); END;
+ BEGIN
+  result:=public.social_send_message_once('f4510000-0000-4000-8000-000000000001','Synthetic first contact with an original story creator','canonical-first-contact-001');
+  IF result->>'recipientId' IS DISTINCT FROM 'f4510000-0000-4000-8000-000000000001' THEN RAISE EXCEPTION 'Text-only first message failed'; END IF;
+ EXCEPTION WHEN insufficient_privilege THEN failures:=array_append(failures,'first message: '||SQLERRM); END;
+ IF cardinality(failures)>0 THEN RAISE EXCEPTION 'Text-only contact regressions: %',array_to_string(failures,'; '); END IF;
+ BEGIN PERFORM public.social_follow_action('f4510000-0000-4000-8000-000000000005',true);RAISE EXCEPTION 'Private-only creator followed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.social_message_action('send','f4510000-0000-4000-8000-000000000005','Hidden creator contact');RAISE EXCEPTION 'Private-only creator contacted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.social_message_action('block','f4510000-0000-4000-8000-000000000005');RAISE EXCEPTION 'Private-only creator enumerated by blocking';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+RESET ROLE;
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('f4510000-0000-4000-8000-000000000002','f4510000-0000-4000-8000-000000000001');
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ IF jsonb_array_length(public.creator_text_post_command('{"action":"discover","postId":"f4530000-0000-4000-8000-000000000001"}'))<>0 OR jsonb_array_length(public.social_creator_post_page())<>0 THEN RAISE EXCEPTION 'Contact-blocked free text body exposed'; END IF;
+ BEGIN PERFORM public.social_creator_post_engagement('f4530000-0000-4000-8000-000000000001');RAISE EXCEPTION 'Contact-blocked engagement exposed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.social_send_message_once('f4510000-0000-4000-8000-000000000001','Synthetic blocked new contact','canonical-blocked-contact-001');RAISE EXCEPTION 'New keyed message bypassed block';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+RESET ROLE;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='f4510000-0000-4000-8000-000000000002' AND blocked_id='f4510000-0000-4000-8000-000000000001';
+INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('f4510000-0000-4000-8000-000000000001','f4510000-0000-4000-8000-000000000002');
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ IF jsonb_array_length(public.creator_text_post_command('{"action":"discover","postId":"f4530000-0000-4000-8000-000000000001"}'))<>0 OR jsonb_array_length(public.social_creator_post_author_page('f4510000-0000-4000-8000-000000000001'))<>0 THEN RAISE EXCEPTION 'Creator contact block failed to hide free text'; END IF;
+END $$;
+RESET ROLE;
+DELETE FROM public.social_contact_blocks WHERE blocker_id='f4510000-0000-4000-8000-000000000001' AND blocked_id='f4510000-0000-4000-8000-000000000002';
+UPDATE public.social_message_preferences SET allow_messages=false WHERE user_id='f4510000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+DO $$ BEGIN
+ BEGIN PERFORM public.social_send_message_once('f4510000-0000-4000-8000-000000000001','Synthetic new contact after message opt-out','canonical-optout-contact-001');RAISE EXCEPTION 'Text-only first contact ignored opt-out';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
 DO $$ DECLARE reply jsonb; again jsonb; BEGIN
  IF has_table_privilege(current_user,'student_social_private.creator_post_projection','SELECT') OR has_table_privilege(current_user,'student_text_private.posts','SELECT') THEN RAISE EXCEPTION 'Raw body projection readable'; END IF;
  reply:=public.social_creator_post_like_action('f4530000-0000-4000-8000-000000000001',true);

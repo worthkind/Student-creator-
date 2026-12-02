@@ -50,6 +50,12 @@ DO $$ DECLARE room_id uuid:=current_setting('fixture.broadcast_id')::uuid; l uui
  IF (SELECT count(*) FROM public.audit_events WHERE target_id=room_id AND action='broadcast.audience_permission.speak_share')<>1 THEN RAISE EXCEPTION 'duplicate permission audit'; END IF;
  UPDATE student_broadcast_private.broadcasts SET reconcile_lease=l,reconcile_until=clock_timestamp()+interval '90 seconds' WHERE id=room_id;
  IF public.read_creator_broadcast_audience_permissions(room_id,l,ARRAY[h,v]) IS DISTINCT FROM jsonb_build_array(jsonb_build_object('identity',h,'role','host','mode','listen'),jsonb_build_object('identity',v,'role','participant','mode','speak_share')) THEN RAISE EXCEPTION 'worker permission mismatch'; END IF;
+ INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('bc000000-0000-4000-8000-000000000002','bc000000-0000-4000-8000-000000000001');
+ IF public.read_creator_broadcast_audience_permissions(room_id,l,ARRAY[h,v]) IS DISTINCT FROM jsonb_build_array(jsonb_build_object('identity',h,'role','host','mode','listen')) THEN RAISE EXCEPTION 'Contact-blocked viewer retained speak/share permission'; END IF;
+ DELETE FROM public.social_contact_blocks WHERE blocker_id='bc000000-0000-4000-8000-000000000002' AND blocked_id='bc000000-0000-4000-8000-000000000001';
+ INSERT INTO public.social_contact_blocks(blocker_id,blocked_id) VALUES('bc000000-0000-4000-8000-000000000001','bc000000-0000-4000-8000-000000000002');
+ IF public.read_creator_broadcast_audience_permissions(room_id,l,ARRAY[h,v]) IS DISTINCT FROM jsonb_build_array(jsonb_build_object('identity',h,'role','host','mode','listen')) THEN RAISE EXCEPTION 'Creator-blocked viewer retained speak/share permission'; END IF;
+ DELETE FROM public.social_contact_blocks WHERE blocker_id='bc000000-0000-4000-8000-000000000001' AND blocked_id='bc000000-0000-4000-8000-000000000002';
  BEGIN PERFORM public.read_creator_broadcast_audience_permissions(room_id,gen_random_uuid(),ARRAY[h,v]); RAISE EXCEPTION 'invalid lease accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SET LOCAL ROLE authenticated;

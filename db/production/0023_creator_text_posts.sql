@@ -33,6 +33,15 @@ ALTER TABLE student_text_private.posts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE student_text_private.mutations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA student_text_private FROM PUBLIC,anon,authenticated,service_role;
 
+CREATE OR REPLACE FUNCTION student_social_private.preview_allowed(_creator uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT student_social_private.active_session() AND public.affiliation_eligible(_creator)
+ AND NOT EXISTS(SELECT 1 FROM public.creator_restrictions WHERE creator_id=_creator AND viewer_id=auth.uid() AND deny_view)
+ AND NOT EXISTS(SELECT 1 FROM public.social_contact_blocks WHERE (blocker_id=auth.uid() AND blocked_id=_creator) OR (blocker_id=_creator AND blocked_id=auth.uid()));
+$$;
+REVOKE ALL ON FUNCTION student_social_private.preview_allowed(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION student_social_private.preview_allowed(uuid) TO authenticated;
+
 CREATE FUNCTION student_text_private.command(_input jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid(); action text; actor_staff boolean:=false; actor_student boolean:=false;

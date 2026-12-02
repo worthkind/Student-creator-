@@ -97,6 +97,7 @@ BEGIN
   member_id:=substring(ident from 9 for 36)::uuid; sid:=substring(ident from 54 for 36)::uuid;
   IF public.student_creators_session_active(member_id,sid) AND public.affiliation_eligible(member_id)
    AND NOT EXISTS(SELECT 1 FROM public.creator_restrictions WHERE creator_id=b.creator_id AND viewer_id=member_id AND deny_view)
+   AND NOT EXISTS(SELECT 1 FROM public.social_contact_blocks WHERE (blocker_id=b.creator_id AND blocked_id=member_id) OR (blocker_id=member_id AND blocked_id=b.creator_id))
    AND NOT EXISTS(SELECT 1 FROM student_broadcast_private.removals WHERE broadcast_id=b.id AND user_id=member_id) THEN
    result:=result||jsonb_build_array(ident);
   END IF;
