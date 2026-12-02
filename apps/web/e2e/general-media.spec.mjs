@@ -29,7 +29,7 @@ test('general short creator can save without a course catalog and retry an uncer
   await page.getByLabel('Public preview',{exact:true}).fill('My first trip outside campus');
   await page.getByRole('checkbox',{name:'I own or have permission to publish this material.'}).check();
   await page.getByRole('button',{name:'Save private draft',exact:true}).click();
-  await expect(page.locator('main .form-error')).toContainText(/could not confirm|could not be confirmed/);
+  await expect(page.locator('#studio-create .form-error')).toContainText(/could not confirm|could not be confirmed/);
   await page.getByRole('button',{name:'Save private draft',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Private draft saved.'})).toBeVisible();
   expect(attempts).toBe(2);expect(formatCalls).toBe(1);

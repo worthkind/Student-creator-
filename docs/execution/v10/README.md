@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Q1 web update: [private creator upload recovery](../Q1_UPLOAD_RECOVERY_2026-12-02.md). The existing guarded immutable replacement RPC is now wired through the browser transport and studio, with fresh source matching and explicit acknowledgement. This is full-transfer restart before provider dispatch, not byte-range resume, uncertain-provider replay or hosted acceptance.
+
 Q1 operations update: [scanner freshness and readiness](../Q1_SCANNER_FRESHNESS_2026-12-02.md). A printable engine version no longer authorizes scan claims without valid current loaded-database metadata. Runtime remains unactivated on the real host; actual capacity, alerts and hosted/provider acceptance are outstanding.
 
 Reconnection follow-up: target-project read access remains denied; the current connector lists only unrelated Hotel. No query was run against that database. Fresh whole-branch reviewer Kant terminated at the usage limit without findings, not with approval; the review is no longer running. See the operations update for exact scope and next gates.
@@ -42,4 +44,4 @@ Retained native artifacts were independently signature/manifest-checked after th
 
 ## Outstanding acceptance
 
-Fresh whole-branch review and its important fixes; final browser/native/unit/SQL validation; complete course-independent video path; isolated test commerce for paid text; notifications/delivery; native media/social/finance parity; accessibility/weak-network/device/worker/provider/restore acceptance. The archive's 13/20 coverage is provisional inventory, not accepted 65% completion. No milestone or quarter was accepted by this batch.
+Fresh whole-branch review and its important fixes; exact integrated-commit CI; hosted course-independent video and identity acceptance; independent runtime-mode configuration; isolated test commerce for paid text; notifications/delivery; native media/social/finance parity; accessibility/weak-network/device/worker/provider/restore acceptance. Read the latest linked local test records rather than treating historical missing web integrations as current. The archive's 13/20 coverage is provisional inventory, not accepted 65% completion. No milestone or quarter was accepted by this batch.
