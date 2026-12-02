@@ -8,6 +8,7 @@ test('creator post browser operations reach their fixed API routes without calle
   ['creatorPost',{text:'  Original campus story  ',visibility:'campus',creationKey:'creator-key-00001'},{text:'Original campus story',visibility:'campus',creationKey:'creator-key-00001'}],
   ['creatorPosts',{limit:30,beforeCreatedAt:cursor,beforeId:id},{limit:30,beforeCreatedAt:cursor,beforeId:id}],
   ['creatorPostsByCreator',{creatorId:id,limit:30},{creatorId:id,limit:30}],
+  ['creatorPostEngagement',{postId:id},{postId:id}],
   ['creatorPostLike',{postId:id},{postId:id}],['creatorPostUnlike',{postId:id},{postId:id}],
   ['reportCreatorPost',{postId:id,reason:'A valid report reason'},{postId:id,reason:'A valid report reason'}],
   ['creatorPostComments',{postId:id,limit:30,beforeCreatedAt:cursor,beforeId:id},{postId:id,limit:30,beforeCreatedAt:cursor,beforeId:id}],
@@ -29,6 +30,11 @@ test('creator post browser operations reach their fixed API routes without calle
 test('invited onboarding supplies no browser-controlled identity, role or institution',()=>{
  const request=hostedCreatorRequest('initializeIdentity',{userId:id,institutionId:id,role:'admin'});
  assert.equal(request.path,'/api/account/onboarding');assert.equal(request.method,'POST');assert.equal(request.body,'{}');
+});
+test('message retry key is preserved and invalid keys cannot silently fall back',()=>{
+ const out=hostedCreatorRequest('send',{peerId:id,text:'hello',creationKey:'fixture-send-1234'});
+ assert.deepEqual(JSON.parse(out.body),{peerId:id,text:'hello',creationKey:'fixture-send-1234'});
+ assert.throws(()=>hostedCreatorRequest('send',{peerId:id,text:'hello',creationKey:'bad'}));
 });
 test('draft request allowlists metadata and uses idempotency header',()=>{
  const r=hostedCreatorRequest('draft',{courseId:id,title:'Title',description:'',previewText:'Excerpt',rightsAttested:true,creationKey:'unique-key-123456',creatorId:id,lessonText:'private'});

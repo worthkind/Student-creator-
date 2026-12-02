@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {parseTextPrice,formatTextPrice} from './text-price.mjs';
+test('exact naira input converts to integer kobo without rounding or coercion',()=>{for(const [v,n] of [['0',0],['200',20000],['200.01',20001],['200.1',20010],['10000000',1000000000]])assert.equal(parseTextPrice(v),n);for(const v of ['199.99','1e3','200.001','-200','10000000.01','200.',200,'',null])assert.throws(()=>parseTextPrice(v));});
+test('format distinguishes free from paid and rejects malformed financial values',()=>{assert.equal(formatTextPrice(0),'Free');assert.match(formatTextPrice(20001),/200\.01/);for(const v of [1,'20000',Infinity,20000.1,-1])assert.throws(()=>formatTextPrice(v));});

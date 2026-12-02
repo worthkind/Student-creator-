@@ -25,6 +25,17 @@ function fixture({session=true,eligible=true,admin=true,reply={ok:true},status=2
  }});
  return {calls,run:(operation,input={})=>client.execute({accessToken,operation,input})};
 }
+test('canonical engagement uses fixed viewer RPC and independently scoped staff authorization',async()=>{
+ const viewer=fixture();await viewer.run('creatorPostEngagement',{postId:peer});
+ assert.ok(viewer.calls[1].url.endsWith('/rpc/social_creator_post_engagement'));
+ assert.deepEqual(JSON.parse(viewer.calls[1].options.body),{_post:peer});
+ for(const operation of ['creatorPostReportQueue','creatorPostCommentReportQueue']){
+  const staff=fixture({eligible:false,admin:false});await staff.run(operation);
+  assert.equal(staff.calls.length,2);
+  const denied=fixture({eligible:false,admin:false,status:403,reply:{code:'42501'}});
+  await assert.rejects(denied.run(operation),{status:403});
+ }
+});
 test('hosted social uses verified user bearer and explicit RPC args, never service credentials',async()=>{
  const x=fixture();await x.run('send',{peerId:peer,text:'  question  '});
  assert.equal(x.calls.length,2);
@@ -33,6 +44,13 @@ test('hosted social uses verified user bearer and explicit RPC args, never servi
  assert.deepEqual(JSON.parse(options.body),{_action:'send',_peer:peer,_body:'question'});
  assert.equal(options.headers.Authorization,'Bearer '+accessToken);assert.equal(options.headers.apikey,publishableKey);
  assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');
+});
+test('keyed message sends use the existing actor authorization and the retry-safe RPC',async()=>{
+ const x=fixture();await x.run('send',{peerId:peer,text:'  question  ',creationKey:'fixture-send-1234'});
+ assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_send_message_once');
+ assert.deepEqual(JSON.parse(x.calls[1].options.body),{_peer:peer,_body:'question',_key:'fixture-send-1234'});
+ assert.equal(x.calls[1].options.headers.Authorization,'Bearer '+accessToken);
+ for(const creationKey of ['bad',null]){const y=fixture();await assert.rejects(y.run('send',{peerId:peer,text:'question',creationKey}),{status:422});assert.equal(y.calls.length,1);}
 });
 test('session revocation, ineligible users, forged fields and arbitrary routes fail before social IO',async()=>{
  for(const config of [{session:false},{eligible:false}]){
@@ -97,13 +115,13 @@ test('general creator text posts use a separate, bounded cursor and verified-aut
  const ineligible=fixture({eligible:false});await assert.rejects(ineligible.run('creatorPost',{text:'A valid body',visibility:'public',creationKey:'creator-post-key-0001'}),{status:403});assert.equal(ineligible.calls.length,1);
 });
 
-test('reported creator posts use an independent admin-only queue and audited hide or dismiss command',async()=>{
+test('reported creator posts use independently scoped queues and audited hide or dismiss commands',async()=>{
  const x=fixture();await x.run('creatorPostReportQueue',{limit:20});
  assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_report_queue');
  assert.deepEqual(JSON.parse(x.calls[1].options.body),{_limit:20});
  await x.run('reviewCreatorPostReport',{id:peer,decision:'hide',reason:'Synthetic policy review'});
  assert.deepEqual(JSON.parse(x.calls[3].options.body),{_id:peer,_decision:'hide',_reason:'Synthetic policy review'});
- const denied=fixture({admin:false});await assert.rejects(denied.run('creatorPostReportQueue'),{status:403});assert.equal(denied.calls.length,1);
+ const denied=fixture({admin:false,status:403,reply:{code:'42501'}});await assert.rejects(denied.run('creatorPostReportQueue'),{status:403});assert.equal(denied.calls.length,2);
  for(const input of [{limit:101},{limit:0}])await assert.rejects(fixture().run('creatorPostReportQueue',input),{status:422});
  await assert.rejects(fixture().run('reviewCreatorPostReport',{id:peer,decision:'dismiss',reason:'tiny'}),{status:422});
 });
@@ -128,7 +146,7 @@ test('creator-post comments use bounded cursors, allowlisted mutations and admin
  assert.equal(admin.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_comment_report_queue');
  await admin.run('reviewCreatorPostCommentReport',{id:peer,decision:'hide',reason:'Synthetic policy decision'});
  assert.equal(admin.calls[3].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_review_creator_post_comment_report');
- await assert.rejects(fixture({admin:false}).run('creatorPostCommentReportQueue'),{status:403});
+ await assert.rejects(fixture({admin:false,status:403,reply:{code:'42501'}}).run('creatorPostCommentReportQueue'),{status:403});
 });
 
 test('creator profile text-post page is bounded and uses only the verified-author RPC',async()=>{

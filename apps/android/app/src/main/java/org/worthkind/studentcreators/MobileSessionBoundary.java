@@ -69,6 +69,12 @@ public final class MobileSessionBoundary {
             synchronized (this) {
                 if (generation != attempt || !hasSession()) throw new Denied(401);
             }
+            // A remote sign-out or eligibility change during the request must
+            // not release an assembled private response to this client.
+            if (!expectedUser.equals(verifier.verify(bearer))) throw new Denied(403);
+            synchronized (this) {
+                if (generation != attempt || !hasSession()) throw new Denied(401);
+            }
             return value;
         } catch (Denied e) {
             synchronized (this) {

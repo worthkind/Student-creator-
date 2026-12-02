@@ -4,15 +4,15 @@
 
 The founder requested continued implementation from a cumulative V10 package, independent verification of the estimated 65%, and completion of the remaining work without redesigning working interfaces. The complete product goal remains active; this document does not narrow that goal to text posts or green compilation.
 
-**V10 has not been supplied to this checkout or chat.** Searches of repository documentation, the current workspace's package/patch names and Downloads did not locate its archive, ten patches, checksum manifest or handoff. This chat's attached-artifact inventory was empty. The founder has been asked for the actual archive or exact location. Existing recovery patches are not substitutes for V10.
+**V10 is now located and independently replayed.** The supplied `/mnt/data` location is not mounted here, but the actual archive and identical numbered copies were found in Downloads. Read `V10_ARCHIVE_RECEIPT_2026-12-02.md` for exact hashes, ordered replay and complete-source validation. This supersedes the earlier missing-package checkpoint.
 
 | Required package evidence | Current state |
 |---|---|
-| V10 archive and handoff | Missing; not read or accepted. |
-| Published checksum manifest / provenance | Missing; no package-integrity claim. |
-| Cumulative patches 1–10 | None provided; none claimed reconciled. |
-| Patch-to-branch classification | Pending actual files: identical, already integrated, conflicting, superseded or missing must be established per patch. Do not apply cumulative versions on top of each other blindly. |
-| 65% baseline | Founder-provided estimate, not independently verified completion. |
+| V10 archive and handoff | Located and read; full receipt linked above. |
+| Published checksum manifest / provenance | 179/179 file digests and all ten patch digests match; no independently signed provenance. |
+| Cumulative patches 1–10 | Sequential replay on exact base passed, including all supplied preimages/postimages. |
+| Patch-to-branch classification | Four real three-way conflicts resolved locally to V10 canonical text plus the 0034 engagement adapter; fresh whole-branch review remains pending. Newer draft/session, storage CI and search fixes are preserved. |
+| 65% baseline | Fixed package inventory of 13/20 clusters, not independently accepted completion. |
 
 ## Actual repository reconciliation
 
@@ -30,7 +30,7 @@ The founder requested continued implementation from a cumulative V10 package, in
 
 ## Evidence and remaining implementation
 
-Fresh local evidence is recorded in this continuation's publication/PR checkpoint. Successful unit/browser/SQL compilation checks certify their covered contracts only; they do not verify the absent V10 package, complete product scope or production readiness.
+The following table records the earlier `250470` branch package, not V10. Fresh V10 baseline evidence is in the archive receipt. Successful unit/browser/SQL checks certify covered contracts only, not complete product scope or production readiness.
 
 | Fresh command / environment | Observed result before publication |
 |---|---|
@@ -62,7 +62,7 @@ These are requested reporting thresholds, not percentages awarded for passing a 
 
 | Threshold | Status | Required basis |
 |---|---|---|
-| 65% | Unverified founder estimate | V10 integrity, all ten patches reconciled, existing behavior independently reviewed/tested. |
+| 65% | Provisional fixed 13/20 package inventory, not accepted delivery | V10 integrity/replay and local integration checks exist; fresh whole-branch review and full behavior acceptance are not established. |
 | 75% | Not claimed | Baseline verified and the corresponding implementation requirements actually met, including course-independent publishing rather than renamed lessons. |
 | 85% | Not claimed | Further complete commerce/notification/native feature contracts and their adversarial integration evidence. |
 | 95% | Not claimed | All independently executable implementation/build/regression/accessibility work passes; external gates explicitly listed. |
@@ -73,4 +73,4 @@ These are requested reporting thresholds, not percentages awarded for passing a 
 
 Batch local validation before a single review-branch update to conserve Actions credits. Preserve a moved remote head rather than force-pushing. Publish immutable tested content and inspect CI at the resulting exact SHA. Keep `CHATGPT_CONTINUATION_HANDOFF.md` current and credential-free so another authorized chat can continue; ordinary ChatGPT cannot be assumed to inherit local files, terminals or provider sessions.
 
-Until V10 is supplied, continue unblocked existing-code review and corrections, not invented patch reconciliation. Revert the unactivated review package or forward-repair it while keeping feature flags false if a regression appears. Hosted rollback is not required by this package because the hosted schema has not been changed.
+Continue V10 semantic reconciliation and independently executable implementation, preserving newer fixes. Revert the unactivated review package or forward-repair it while keeping feature flags false if a regression appears. Hosted rollback is not required by this package because the hosted schema has not been changed.

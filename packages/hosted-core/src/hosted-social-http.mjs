@@ -5,7 +5,7 @@ import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-respon
 const err=(code,status)=>Object.assign(Error(code),{code,status});
 const response=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
 const safeErrors=new Set(['AUTH_REQUIRED','SESSION_NOT_ACTIVE','STUDENT_NOT_ELIGIBLE','VERIFIED_STUDENT_REQUIRED','ADMIN_REQUIRED','CREATOR_PROFILE_REQUIRED','INVALID_ID','INVALID_LIMIT','INVALID_INPUT','INVALID_CREATION_KEY','SOCIAL_OPERATION_NOT_FOUND','SOCIAL_ACCESS_DENIED','SOCIAL_NOT_FOUND','SOCIAL_CONFLICT','SOCIAL_RATE_LIMIT','HOSTED_AUTH_UNAVAILABLE','HOSTED_AUTH_CHECK_UNAVAILABLE','HOSTED_SOCIAL_UNAVAILABLE','HOSTED_SOCIAL_DISABLED','INVALID_JSON','JSON_REQUIRED','BODY_TOO_LARGE','ORIGIN_REJECTED','METHOD_NOT_ALLOWED']);
-const creatorPostOperations=new Set(['creatorPosts','creatorPostsByCreator','creatorPost','creatorPostLike','creatorPostUnlike','creatorPostComments','creatorPostComment','removeCreatorPostComment','reportCreatorPostComment','creatorPostCommentReportQueue','reviewCreatorPostCommentReport','reportCreatorPost','creatorPostReportQueue','reviewCreatorPostReport']);
+const creatorPostOperations=new Set(['creatorPosts','creatorPostsByCreator','creatorPost','creatorPostEngagement','creatorPostLike','creatorPostUnlike','creatorPostComments','creatorPostComment','removeCreatorPostComment','reportCreatorPostComment','creatorPostCommentReportQueue','reviewCreatorPostCommentReport','reportCreatorPost','creatorPostReportQueue','reviewCreatorPostReport']);
 function config(env){
  const production=env.STUDENT_CREATORS_ENVIRONMENT==='production';
  if(env.APP_DATA_MODE!=='hosted'||env.STUDENT_CREATORS_PUBLIC_REGISTRATION!=='false'||(production?env.STUDENT_CREATORS_PROJECT_REF!=='jnkqmlbkkvccnxrgkpno'||env.STUDENT_CREATORS_SOCIAL_ENABLED!=='true'||env.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true':env.STUDENT_CREATORS_STAGING_APPROVED!=='true'||env.STUDENT_CREATORS_SOCIAL_STAGING_ENABLED!=='true'||env.STUDENT_CREATORS_REAL_PAYMENT_ENABLED!=='false'||!/^[a-z0-9]{20}$/.test(env.STUDENT_CREATORS_PROJECT_REF||'')))throw err('HOSTED_SOCIAL_DISABLED',503);
@@ -44,7 +44,20 @@ export function createHostedSocialHandler({env=process.env,fetchImpl=globalThis.
     isCurrentSession:async({userId})=>(await getState(userId)).active===true,
     authorizeStudent:async({userId})=>(await getState(userId)).student===true,
     authorizeAdmin:async({userId})=>(await getState(userId)).admin===true});
-   const result=await client.execute({accessToken:token,operation:name,input});
+   let result=await client.execute({accessToken:token,operation:name,input});
+   if(['creatorPostReportQueue','creatorPostCommentReportQueue'].includes(name)){
+    state=undefined;
+    const current=await client.execute({accessToken:token,operation:name,input});
+    if(!Array.isArray(result)||!Array.isArray(current))throw err('HOSTED_SOCIAL_UNAVAILABLE',503);
+    const scope=await fetchImpl(c.url+'/rest/v1/rpc/creator_text_post_command',{method:'POST',headers:{apikey:c.publishableKey,Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({_input:{action:'queue_access'}}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(scope.status===401)throw err('AUTH_REQUIRED',401);
+    if(scope.status===403)throw err('SOCIAL_ACCESS_DENIED',403);
+    if(scope.status!==200)throw err('HOSTED_SOCIAL_UNAVAILABLE',503);
+    const allowed=JSON.parse(await readBoundedGatewayResponse(scope,4096,()=>err('HOSTED_SOCIAL_UNAVAILABLE',503)));
+    if(allowed!==true)throw err('SOCIAL_ACCESS_DENIED',403);
+    const available=new Map(current.map(row=>[row.id,JSON.stringify(row)]));
+    result=result.filter(row=>available.get(row.id)===JSON.stringify(row));
+   }
    return response(['feed','search','creators','myRecommendations'].includes(name)&&Array.isArray(result)&&env.STUDENT_CREATORS_CREATOR_POSTS_ENABLED!=='true'?result.filter(item=>item?.kind!=='text'):result);
   }catch(e){
    const code=safeErrors.has(e?.code)?e.code:'HOSTED_SOCIAL_UNAVAILABLE';

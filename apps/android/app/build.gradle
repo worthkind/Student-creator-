@@ -3,6 +3,10 @@ def catalogOrigin = providers.gradleProperty('catalogOrigin').orElse('').get()
 if (catalogOrigin && !(catalogOrigin ==~ /https:\/\/[a-zA-Z0-9.-]+/)) {
     throw new GradleException('catalogOrigin must be an HTTPS origin without paths or credentials')
 }
+def nativeAccountEnabled = providers.gradleProperty('nativeAccountEnabled').orElse('false').get()
+if (!(nativeAccountEnabled in ['true', 'false']) || (nativeAccountEnabled == 'true' && !catalogOrigin)) {
+    throw new GradleException('Native account access requires an approved catalog origin')
+}
 android {
     namespace 'org.worthkind.studentcreators'
     compileSdk 36
@@ -14,6 +18,7 @@ android {
         versionCode 1
         versionName '0.1.0-internal'
         buildConfigField 'String', 'CATALOG_ORIGIN', '"' + catalogOrigin + '"'
+        buildConfigField 'boolean', 'NATIVE_ACCOUNT_ENABLED', nativeAccountEnabled
     }
     buildFeatures { buildConfig true }
     compileOptions {

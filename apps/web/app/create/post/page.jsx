@@ -1,3 +1,3 @@
-import TextPostWorkspace from '../../TextPostWorkspace.jsx';
+import {redirect} from 'next/navigation';
 export const metadata={title:'Write a post · Worthkind Student Creators'};
-export default function Page(){return <main id="main" className="main watch-section-page"><TextPostWorkspace/></main>;}
+export default function Page(){redirect('/posts');}

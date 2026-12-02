@@ -67,23 +67,32 @@ export function createMediaSourceHandler({auth,store,storage,origin}={}){
   try{
    const user=await auth.getUser(token);if(!UUID.test(user?.id??''))return respond(401,{error:'AUTH_REQUIRED'});
    const identity={creatorId:user.id,contentId:lessonId};
-   if(request.method==='GET'){const row=await store.get(identity);return row?respond(200,{id:row.id,state:row.state,videoState:row.videoState??null}):respond(404,{error:'MEDIA_SOURCE_NOT_FOUND'});}
+   const current=async()=> (await auth.getUser(token))?.id===user.id;
+   if(request.method==='GET'){const row=await store.get(identity);if(!await current())return respond(401,{error:'AUTH_REQUIRED'});return row?respond(200,{id:row.id,state:row.state,videoState:row.videoState??null}):respond(404,{error:'MEDIA_SOURCE_NOT_FOUND'});}
    if(!/^application\/json(?:\s*;|\s*$)/i.test(request.headers.get('content-type')??''))return respond(415,{error:'JSON_REQUIRED'});
    let input;try{input=JSON.parse(await readBoundedGatewayResponse(request,4096,unavailable));}catch{return respond(422,{error:'INVALID_INPUT'});}
    if(!input||typeof input!=='object'||Array.isArray(input))return respond(422,{error:'INVALID_INPUT'});
    if(input.action==='restart'&&Object.keys(input).every(k=>['action','id'].includes(k))&&UUID.test(input.id??'')){
-    return await store.restart({...identity,id:input.id})===true?respond(200,{restarted:true}):respond(409,{error:'MEDIA_RESTART_NOT_AVAILABLE'});
+    if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
+    const restarted=await store.restart({...identity,id:input.id});
+    if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
+    return restarted===true?respond(200,{restarted:true}):respond(409,{error:'MEDIA_RESTART_NOT_AVAILABLE'});
    }
    if(input.action==='complete'&&Object.keys(input).every(k=>['action','id'].includes(k))&&UUID.test(input.id??'')){
-    return await store.queue({...identity,id:input.id})===true?respond(202,{queued:true}):respond(404,{error:'MEDIA_SOURCE_NOT_FOUND'});
+    if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
+    const queued=await store.queue({...identity,id:input.id});
+    if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
+    return queued===true?respond(202,{queued:true}):respond(404,{error:'MEDIA_SOURCE_NOT_FOUND'});
    }
    if(input.action!=='reserve'||Object.keys(input).some(k=>!['action','mime','bytes','digest'].includes(k))||!metadata(input))return respond(422,{error:'INVALID_INPUT'});
+   if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
    const row=await store.reserve({...identity,mime:input.mime,bytes:input.bytes,digest:input.digest});
+   if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
    if(!row)return respond(404,{error:'MEDIA_SOURCE_NOT_FOUND'});if(row.conflict)return respond(409,{error:'MEDIA_SOURCE_CONFLICT'});if(row.limited)return respond(429,{error:'UPLOAD_LIMIT'});
    const key=objectKey({...identity,id:row.id,mime:input.mime});if(row.objectKey!==key)throw unavailable();
    if(row.state!=='reserved')return respond(200,{id:row.id,state:row.state});
    const signed=await storage.signedUpload(key);
-   if((await auth.getUser(token))?.id!==user.id)return respond(401,{error:'AUTH_REQUIRED'});
+   if(!await current())return respond(401,{error:'AUTH_REQUIRED'});
    return respond(201,{id:row.id,state:'reserved',...signed,expiresIn:7200});
   }catch{return respond(503,{error:'MEDIA_SOURCE_UNAVAILABLE'});}
  };

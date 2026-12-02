@@ -30,6 +30,12 @@ export function createHostedCheckoutHandler({auth,store,gateway,origin,domain='t
   try{
    const user=await auth.getUser(token);if(!user)return json(401,{error:'AUTH_REQUIRED'});
    const o=domain==='live'?await store.reserve(user.id,lessonId,key,terms):await store.reserve(user.id,lessonId,key);if(!o||!UUID.test(o.orderId??''))return json(403,{error:'CHECKOUT_UNAVAILABLE'});
+   // The reservation RPC can outlive the calling session. Do not initialize or
+   // disclose an order to a stale or changed actor. Existing claims stay durable.
+   if((await auth.getUser(token))?.id!==user.id){
+    if(o.create===true&&o.status!=='ready'){try{await store.finish(o.orderId,null);}catch{}}
+    return json(401,{error:'AUTH_REQUIRED'});
+   }
    if(o.status==='ready'){
     if(o.domain!==domain||!refPattern(domain).test(o.reference??'')||(domain==='live'&&((await auth.getUser(token))?.id!==user.id||await store.canReturn(user.id,o.reference,terms)!==true)))throw unavailable();
     return json(200,{orderId:o.orderId,authorizationUrl:checkoutUrl(o.authorizationUrl)});
@@ -57,6 +63,7 @@ export function createHostedCheckoutHandler({auth,store,gateway,origin,domain='t
     return json(503,{error:'CHECKOUT_RECONCILIATION_REQUIRED'});
    }
    if(domain==='live'&&((await auth.getUser(token))?.id!==user.id||await store.canReturn(user.id,o.reference,terms)!==true))return json(409,{error:'CHECKOUT_REVIEW_REQUIRED'});
+   if(domain==='test'&&(await auth.getUser(token))?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
    return json(201,{orderId:o.orderId,authorizationUrl:url});
   }catch{return json(503,{error:'CHECKOUT_UNAVAILABLE'});}
  };
@@ -101,7 +108,7 @@ export async function processHostedPaystackCharge({store,gateway,domain='test'})
   const o=await store.snapshot(event.reference);
   if(!o||o.domain!==domain||!refPattern(domain).test(event.reference??'')||o.reference!==event.reference)throw unavailable();
   const charge=await gateway.verify(o);
-  if(charge.providerTransactionId!==event.providerTx||charge.domain!==domain||charge.currency!=='NGN'||charge.amountKobo!==o.amountKobo||(domain==='live'&&(charge.reference!==o.reference||!Number.isSafeInteger(charge.providerFeeKobo)||charge.providerFeeKobo<0||charge.providerFeeKobo>o.amountKobo)))throw unavailable();
+  if(charge.providerTransactionId!==event.providerTx||charge.domain!==domain||charge.currency!=='NGN'||charge.amountKobo!==o.amountKobo||charge.reference!==o.reference||!Number.isSafeInteger(charge.providerFeeKobo)||charge.providerFeeKobo<0||charge.providerFeeKobo>o.amountKobo)throw unavailable();
   if(await store.settle(event.key,event.leaseId,charge)!==true)throw unavailable();
   return {state:'processed'};
  }catch{

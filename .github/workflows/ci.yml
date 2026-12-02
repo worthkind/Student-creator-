@@ -159,13 +159,6 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-communities.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-communities.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-discovery.sql
-          psql -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-posts.test.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-discovery.test.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-engagement.test.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-comments.test.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-pages.test.sql
-          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-isolation.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-discovery.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-comments.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-comments.test.sql
@@ -206,7 +199,6 @@ jobs:
           for n in messaging communities discovery comments notifications reports message-pages restrictions session-rls likes; do
             psql -v ON_ERROR_STOP=1 -f "tasks/W04-social/hosted-${n}.sql"
           done
-          psql -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W06-interactive-classes-and-learning-services/hosted-live-learning.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W06-interactive-classes-and-learning-services/hosted-live-learning-commerce.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-governance.sql
@@ -286,8 +278,42 @@ jobs:
       - name: Verify concurrent invited identity initialization in isolated PostgreSQL
         run: bash tasks/W01-invited-onboarding/test-concurrent-initializers.sh
 
-      - name: Verify actor-wide creator comment quota under concurrent posts
-        run: bash tasks/W04-social/test-concurrent-creator-comment-quota.sh
+      - name: Verify V10 canonical creator domains in isolated production-shaped database
+        run: |
+          export PGDATABASE=campus_ci_live
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0013_week01_private_identity_api.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0016_week01_hosted_auth_lifecycle.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0021_invited_identity_onboarding.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0022_private_identity_owner_status.sql
+          psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-identity-review.sql
+          psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-manual-identity.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_text_posts.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0024_identity_request_resubmission.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/identity_request_resubmission.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0025_message_send_idempotency.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/message_send_idempotency.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0026_creator_broadcasts.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcasts.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0027_payout_dispatch_boundary.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/payout_dispatch_boundary.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0028_creator_broadcast_removals.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_removals.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0029_creator_broadcast_audience_permissions.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_audience_permissions.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0030_campus_board.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/campus_board.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0031_paid_text_commerce.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/paid_text_commerce.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0032_atomic_finance_reads.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/atomic_finance_reads.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0033_student_groups.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/student_groups.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0034_canonical_text_engagement.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/canonical_text_engagement.sql
+
+      - name: Verify canonical actor-wide comment quota under concurrent posts
+        run: PGDATABASE=campus_ci_live bash tasks/W04-social/test-concurrent-creator-comment-quota.sh
 
       - name: Restore disposable PostgreSQL backup into isolated database
         env:
@@ -417,6 +443,8 @@ jobs:
           APP_DATA_MODE: hosted
           NEXT_PUBLIC_STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
           STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_TEXT_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_TEXT_POSTS_SCHEMA_READY: 'true'
           STUDENT_CREATORS_STAGING_APPROVED: 'true'
           STUDENT_CREATORS_REAL_PAYMENT_ENABLED: 'false'
           NEXT_TELEMETRY_DISABLED: '1'
@@ -432,7 +460,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://localhost:3000/sign-in >/dev/null
-          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04

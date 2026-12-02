@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-test "${PGDATABASE:-}" = campus_ci
+test "${PGDATABASE:-}" = campus_ci_live
 case "${PGHOST:-}" in localhost|127.0.0.1|/tmp/student-creators-q1-pg.*) ;; *) echo 'Disposable local PostgreSQL required' >&2; exit 1;; esac
 unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 umask 077
@@ -26,9 +26,10 @@ INSERT INTO auth.users(id,email_confirmed_at) VALUES('64000000-0000-4000-8000-00
 INSERT INTO auth.sessions(id,user_id) SELECT id,id FROM auth.users WHERE id::text LIKE '64000000-%';
 INSERT INTO public.student_profiles(user_id,institution_id,display_name,verified_at) SELECT id,'64000000-0000-4000-8000-000000000100','Synthetic quota student',now() FROM auth.users WHERE id::text LIKE '64000000-%';
 INSERT INTO public.creator_public_profiles(user_id,handle,display_name) VALUES('64000000-0000-4000-8000-000000000001','quota_creator','Synthetic quota creator');
-INSERT INTO public.social_creator_posts(id,author_id,institution_id,body,visibility,creation_key) VALUES
- ('64000000-0000-4000-8000-000000000011','64000000-0000-4000-8000-000000000001','64000000-0000-4000-8000-000000000100','First synthetic post','public','quota-post-create-0001'),
- ('64000000-0000-4000-8000-000000000012','64000000-0000-4000-8000-000000000001','64000000-0000-4000-8000-000000000100','Second synthetic post','public','quota-post-create-0002');
+UPDATE student_text_private.activation SET enabled=true WHERE singleton;
+INSERT INTO student_text_private.posts(id,creator_id,title,body,category,visibility,status,reviewer_id,reviewed_at,published_at) VALUES
+ ('64000000-0000-4000-8000-000000000011','64000000-0000-4000-8000-000000000001','First synthetic post','First synthetic story','stories','students','published','64000000-0000-4000-8000-000000000002',now(),now()),
+ ('64000000-0000-4000-8000-000000000012','64000000-0000-4000-8000-000000000001','Second synthetic post','Second synthetic story','stories','students','published','64000000-0000-4000-8000-000000000002',now(),now());
 INSERT INTO public.social_creator_post_comments(post_id,author_id,body,creation_key)
  SELECT '64000000-0000-4000-8000-000000000011','64000000-0000-4000-8000-000000000002','Synthetic seeded comment '||n,'quota-comment-seed-'||n FROM generate_series(1,19) n;
 SQL

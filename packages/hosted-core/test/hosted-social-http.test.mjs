@@ -9,6 +9,7 @@ function fixture({changes={},state={userId:actor,active:true,student:true,admin:
   calls.push([url,opts]);
   if(url.endsWith('/auth/v1/user'))return Response.json({id:actor,email:'synthetic@example.invalid',email_confirmed_at:'2026-11-24',is_anonymous:false});
   if(url.endsWith('/rpc/social_session_state'))return Response.json(state);
+  if(url.endsWith('/rpc/creator_text_post_command'))return Response.json(true);
   return Response.json(reply);
  }});
  const run=(operation,input={},headers={},method='POST')=>handle(new Request('https://staging.example.invalid/api/social/'+operation,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(input)}:{})}),operation);
@@ -57,8 +58,29 @@ test('general creator posts stay closed until explicitly enabled and then call o
  assert.equal((await comments.run('creatorPostComments',{postId:peer})).status,200);assert.ok(comments.calls[2][0].endsWith('/rpc/social_creator_post_comments_page'));
  const creatorPage=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'}});
  assert.equal((await creatorPage.run('creatorPostsByCreator',{creatorId:peer})).status,200);assert.ok(creatorPage.calls[2][0].endsWith('/rpc/social_creator_post_author_page'));
- const staff=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'},state:{userId:actor,active:true,student:false,admin:true}});
+ const staff=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'},state:{userId:actor,active:true,student:false,admin:true},reply:[]});
  assert.equal((await staff.run('creatorPostReportQueue')).status,200);assert.ok(staff.calls[2][0].endsWith('/rpc/social_creator_post_report_queue'));
+});
+test('private text report reads recheck current session, scoped role and unchanged rows before release',async()=>{
+ for(const operation of ['creatorPostReportQueue','creatorPostCommentReportQueue']){
+  for(const scenario of ['revoked','scope-revoked','changed','unchanged']){
+   let active=true,reads=0;const calls=[];
+   const handle=createHostedSocialHandler({env:{...env,STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'},fetchImpl:async(url,options)=>{
+    calls.push(url);
+    if(url.endsWith('/auth/v1/user'))return Response.json({id:actor,email:'synthetic@example.invalid',email_confirmed_at:'2026-11-24',is_anonymous:false});
+    if(url.endsWith('/rpc/social_session_state'))return Response.json({userId:actor,active,student:false,admin:false});
+    if(url.endsWith('/rpc/creator_text_post_command')){assert.deepEqual(JSON.parse(options.body),{_input:{action:'queue_access'}});return Response.json(scenario!=='scope-revoked');}
+    reads++;if(scenario==='revoked')active=false;
+    return Response.json([{id:peer,body:scenario==='changed'&&reads>1?'Changed private body':'Original private body'}]);
+   }});
+   const response=await handle(new Request('https://staging.example.invalid/api/social/'+operation,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),operation);
+   assert.equal(response.status,scenario==='revoked'?401:scenario==='scope-revoked'?403:200,scenario);
+   const result=await response.json();
+   if(scenario==='changed')assert.deepEqual(result,[]);
+   if(scenario==='unchanged'){assert.deepEqual(result,[{id:peer,body:'Original private body'}]);assert.equal(reads,2);}
+   if(scenario==='revoked'||scenario==='scope-revoked')assert.equal(JSON.stringify(result).includes('private body'),false);
+  }
+ }
 });
 test('disabled staging, origin, missing bearer and oversized bodies do not contact provider',async()=>{
  for(const changes of [{STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'false'},{STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},{STUDENT_CREATORS_PROJECT_REF:'otherproject12345678'}]){

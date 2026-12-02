@@ -8,7 +8,10 @@ import {createHmac,randomUUID} from 'node:crypto';
 
 const invalid=(code,status=503)=>Object.assign(new Error(code),{code,status});
 const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url');
-export function createClassTokenIssuer({url,apiKey,apiSecret,ttlSeconds=300,clock=()=>Date.now()}={}){
+export function createClassTokenIssuer({url,apiKey,apiSecret,ttlSeconds=300,clock=()=>Date.now(),roomKind='class'}={}){
+  if(!['class','broadcast'].includes(roomKind))throw invalid('LIVEKIT_NOT_CONFIGURED');
+  const roomPattern=roomKind==='class'?/^wk-class-[0-9a-f-]{36}$/:/^wk-broadcast-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const identityPattern=roomKind==='class'?/^student-[0-9a-f-]{36}$/:/^student-[0-9a-f-]{36}-session-[0-9a-f-]{36}$/i;
   if(typeof url!=='string'||!/^wss:\/\/[a-zA-Z0-9.-]+(?::443)?\/?$/.test(url)||
      typeof apiKey!=='string'||apiKey.length<8||
      typeof apiSecret!=='string'||apiSecret.length<16||
@@ -16,8 +19,8 @@ export function createClassTokenIssuer({url,apiKey,apiSecret,ttlSeconds=300,cloc
     throw invalid('LIVEKIT_NOT_CONFIGURED');
   return {
     issue({room,identity,role}={}){
-      if(typeof room!=='string'||!/^wk-class-[0-9a-f-]{36}$/.test(room)||
-         typeof identity!=='string'||!/^student-[0-9a-f-]{36}$/.test(identity)||
+      if(typeof room!=='string'||!roomPattern.test(room)||
+         typeof identity!=='string'||!identityPattern.test(identity)||
          !['host','participant'].includes(role))throw invalid('INVALID_ROOM_GRANT',403);
       const now=Math.floor(clock()/1000);
       const video={room,roomJoin:true,canSubscribe:true,canPublish:role==='host',

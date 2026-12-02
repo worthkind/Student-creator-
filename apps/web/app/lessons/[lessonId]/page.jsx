@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {getHostedDiscovery} from '../../../lib/hosted-discovery.mjs';
 import {HostedLesson} from '../../HostedSocialWorkspace.jsx';
+import TextPostHistoryFallback from '../../TextPostHistoryFallback.jsx';
 import {checkoutSettings} from '../../../lib/checkout-ui-settings.mjs';
 import {notFound} from 'next/navigation';
 import {getLocalViewablePublishedLesson,getLocalPublicCreator,getLocalPublishedPricePreview,isLocalMode} from '../../../lib/local-public.mjs';
@@ -16,7 +17,8 @@ export default async function LessonPage({params}){
   const checkout=checkoutSettings();let preview=null,related=[],relatedAvailable=false;
   try{preview=(await getHostedDiscovery({includeCreators:true,contentId:lessonId})).items[0]??null;}catch{}
   if(preview?.courseId)try{const result=await getHostedDiscovery({includeCreators:true,filters:{courseId:preview.courseId},format:'video'});related=result.items.filter(item=>item.id!==lessonId).slice(0,6);relatedAvailable=true;}catch{}
-  return <HostedLesson lessonId={lessonId} preview={preview} related={related} relatedAvailable={relatedAvailable} checkoutMode={checkout.mode} terms={checkout.terms}/>;
+  const page=<HostedLesson lessonId={lessonId} preview={preview} related={related} relatedAvailable={relatedAvailable} checkoutMode={checkout.mode} terms={checkout.terms}/>;
+  return !preview&&process.env.STUDENT_CREATORS_TEXT_POSTS_ENABLED==='true'&&process.env.STUDENT_CREATORS_TEXT_POSTS_SCHEMA_READY==='true'?<TextPostHistoryFallback contentId={lessonId}>{page}</TextPostHistoryFallback>:page;
  }
  let lesson;try{lesson=await getLocalViewablePublishedLesson(lessonId);}catch(error){
    if(error?.status===404)return notFound();

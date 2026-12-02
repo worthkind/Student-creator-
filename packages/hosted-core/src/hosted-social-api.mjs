@@ -39,7 +39,8 @@ const rpc=(name,args)=>({path:'rpc/'+name,method:'POST',body:args});
 const select=(name,fields,filters={})=>({path:name+'?'+new URLSearchParams({select:fields,...filters}),method:'GET'});
 const readIds=v=>{if(!Array.isArray(v)||v.length<1||v.length>100||new Set(v).size!==v.length)throw fault('INVALID_INPUT',422);return v.map(id);};
 const accountOperations=new Set(['myPayouts','cancelPayout','myCopyrightCases','copyrightClaim','copyrightAppeal','myCreatorFinance','institutionAppeals','submitInstitutionAppeal','privacyRequests','submitPrivacyRequest','myWatchExport']);
-const adminOperations=new Set(['setCommunityModerator','reportQueue','reviewReport','creatorPostReportQueue','reviewCreatorPostReport','creatorPostCommentReportQueue','reviewCreatorPostCommentReport']);
+const adminOperations=new Set(['setCommunityModerator','reportQueue','reviewReport']);
+const scopedTextModeration=new Set(['creatorPostReportQueue','reviewCreatorPostReport','creatorPostCommentReportQueue','reviewCreatorPostCommentReport']);
 const rateMessages=new Set(['MESSAGE_RATE_LIMIT','POST_RATE_LIMIT','CREATOR_POST_RATE_LIMIT','CREATOR_POST_REPORT_RATE_LIMIT','COMMENT_RATE_LIMIT','CREATOR_POST_COMMENT_RATE_LIMIT','FOLLOW_RATE_LIMIT','REPORT_RATE_LIMIT','RESTRICTION_RATE_LIMIT','LIKE_RATE_LIMIT']);
 function mapError(status,data){
  if(status===401)return fault('AUTH_REQUIRED',401);
@@ -98,7 +99,9 @@ function operation(name,input,actor,creatorPostsEnabled=false){
   const b=shape(input,['peerId','before','limit']);return rpc('social_thread_page',{_peer:id(b.peerId),_before:optionalId(b.before),_limit:integer(b.limit,100,100)});
  }
  case 'send':{
-  const b=shape(input,['peerId','text']);return rpc('social_message_action',{_action:'send',_peer:id(b.peerId),_body:string(b.text,1,2000)});
+  const b=shape(input,['peerId','text','creationKey']);
+  if(b.creationKey!==undefined)return rpc('social_send_message_once',{_peer:id(b.peerId),_body:string(b.text,1,2000),_key:key(b.creationKey)});
+  return rpc('social_message_action',{_action:'send',_peer:id(b.peerId),_body:string(b.text,1,2000)});
  }
  case 'readMessages':{
   const b=shape(input,['peerId','messageIds']);return rpc('social_message_action',{_action:'read',_peer:id(b.peerId),_ids:readIds(b.messageIds)});
@@ -134,6 +137,9 @@ function operation(name,input,actor,creatorPostsEnabled=false){
  case 'creatorPost':{
   const b=shape(input,['text','visibility','creationKey']);
   return rpc('social_creator_post_action',{_action:'create',_input:{text:string(b.text,3,2000),visibility:choice(b.visibility,['public','campus']),creationKey:key(b.creationKey)}});
+ }
+ case 'creatorPostEngagement':{
+  const b=shape(input,['postId']);return rpc('social_creator_post_engagement',{_post:id(b.postId)});
  }
  case 'creatorPostLike':case 'creatorPostUnlike':{
   const b=shape(input,['postId']);return rpc('social_creator_post_like_action',{_post:id(b.postId),_enabled:name==='creatorPostLike'});
@@ -256,7 +262,7 @@ export function createHostedSocialClient({projectRef,publishableKey,isCurrentSes
    // The shared verifier checks identity/session and a trusted authorization predicate.
    // Staff are not required to be enrolled students: use the independent admin predicate.
    let verified;
-   try{verified=await verifyCurrentStudentBearer({accessToken,projectRef,publishableKey,isCurrentSession,authorizeStudent:staff?authorizeAdmin:accountOperations.has(name)?async()=>true:authorizeStudent,fetchImpl});}
+   try{verified=await verifyCurrentStudentBearer({accessToken,projectRef,publishableKey,isCurrentSession,authorizeStudent:staff?authorizeAdmin:accountOperations.has(name)||scopedTextModeration.has(name)?async()=>true:authorizeStudent,fetchImpl});}
    catch(e){if(staff&&e.code==='STUDENT_NOT_ELIGIBLE')throw fault('ADMIN_REQUIRED',403);throw e;}
    const request=operation(name,input,verified.userId,creatorPostsEnabled===true);
    const headers={apikey:publishableKey,Authorization:'Bearer '+accessToken,Accept:'application/json',...(request.body!==undefined?{'Content-Type':'application/json'}:{}),...(request.prefer?{Prefer:request.prefer}:{})};

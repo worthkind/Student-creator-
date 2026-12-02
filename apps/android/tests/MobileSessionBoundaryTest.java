@@ -36,7 +36,7 @@ public final class MobileSessionBoundaryTest {
         session.accept(TOKEN, 2000);
         check(session.hasSession());
         check("safe-result".equals(session.read(b -> "safe-result")));
-        check(calls.get() == 2);
+        check(calls.get() == 3);
         status.set(503);
         denied(503, () -> session.read(b -> { throw new AssertionError("Must not call"); }));
         check(session.hasSession());

@@ -1,6 +1,6 @@
 # Main execution handbook
 
-Latest intake: [V10 reconciliation, 2026-12-02](V10_RECONCILIATION_2026-12-02.md). The package itself is missing; the reported 65% is not independently verified. The checkpoint separates actual branch integration and corrections from unprovided patches and unaccepted readiness.
+Latest intake: [V10 archive receipt](V10_ARCHIVE_RECEIPT_2026-12-02.md), [reconciliation](V10_RECONCILIATION_2026-12-02.md), [integration ledger](v10/README.md) and [API/connection contracts](v10/API_CONTRACTS.md). The archive is located, all ten patches and 179 manifest entries verified, and the full replay tested. Local reconciliation uses one canonical post model and preserves newer engagement/security fixes. The 13/20 inventory is not accepted 65% delivery; fresh review, exact-commit CI and full provider/device acceptance remain separate gates.
 
 Current delivery: [Q1–Q4 contract](QUARTERLY_DELIVERY_AND_INTEGRATION_CONTRACT.md) and [provider connection checkpoint](PROVIDER_CONNECTION_CHECKPOINT_2026-11-29.md). These record the founder's updated quarter sequence, browser configuration authorization and actual provider setup evidence.
 

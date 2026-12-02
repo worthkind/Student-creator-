@@ -8,6 +8,7 @@
 import {createHmac,createHash,randomUUID,timingSafeEqual} from 'node:crypto';
 import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 
+import {audienceModes,audienceSources,audiencePermissionMatches} from './broadcast-audience-permissions.mjs';
 const fail=(code,status=503)=>Object.assign(Error(code),{code,status});
 const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const CLASS_ROOM=/^wk-class-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,7 +29,10 @@ function jwt(secret,key,payload){
   const data=enc({alg:'HS256',typ:'JWT'})+'.'+enc(payload);
   return data+'.'+createHmac('sha256',secret).update(data).digest('base64url');
 }
-export function createLiveKitRoomService({url,apiKey,apiSecret,clock=()=>Date.now(),fetchImpl=globalThis.fetch}={}){
+export function createLiveKitRoomService({url,apiKey,apiSecret,clock=()=>Date.now(),fetchImpl=globalThis.fetch,roomKind='class'}={}){
+  if(!['class','broadcast'].includes(roomKind))throw fail('LIVEKIT_NOT_CONFIGURED');
+  const roomPattern=roomKind==='class'?CLASS_ROOM:/^wk-broadcast-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const identityPattern=roomKind==='class'?IDENTITY:/^student-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-session-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const base=endpoint(url);
   if(typeof apiKey!=='string'||apiKey.length<8||typeof apiSecret!=='string'||apiSecret.length<16||
      typeof fetchImpl!=='function')throw fail('LIVEKIT_NOT_CONFIGURED');
@@ -56,24 +60,46 @@ export function createLiveKitRoomService({url,apiKey,apiSecret,clock=()=>Date.no
   }
   return {
     async createRoom(name,{capacity=12}={}){
-      if(!CLASS_ROOM.test(name)||!Number.isInteger(capacity)||capacity<2||capacity>50)
+      if(!roomPattern.test(name)||!Number.isInteger(capacity)||capacity<2||capacity>50)
         throw fail('INVALID_ROOM_GRANT',422);
       return rpc('CreateRoom',{name,maxParticipants:capacity,emptyTimeout:900,departureTimeout:90},{roomCreate:true});
     },
     async getRoom(name){
-      if(!CLASS_ROOM.test(name))throw fail('INVALID_ROOM_GRANT',422);
+      if(!roomPattern.test(name))throw fail('INVALID_ROOM_GRANT',422);
       const result=await rpc('ListRooms',{names:[name]},{roomList:true});
       if(!result||typeof result!=='object'||Array.isArray(result))throw fail('LIVEKIT_PROVIDER_UNAVAILABLE');
       const rooms=result.rooms??[];
       if(!Array.isArray(rooms)||rooms.length>1||rooms.some(r=>r?.name!==name))throw fail('LIVEKIT_PROVIDER_UNAVAILABLE');
       return rooms[0]??null;
     },
+    async listParticipants(name){
+      if(!roomPattern.test(name))throw fail('INVALID_ROOM_GRANT',422);
+      const result=await rpc('ListParticipants',{room:name},{roomAdmin:true,room:name},{allowMissing:true});
+      if(result.alreadyGone===true)return [];
+      const participants=result.participants??[];
+      if(!Array.isArray(participants)||participants.length>50||participants.some(p=>typeof p?.identity!=='string'||!identityPattern.test(p.identity))||new Set(participants.map(p=>p.identity)).size!==participants.length)throw fail('LIVEKIT_PROVIDER_UNAVAILABLE');
+      return participants;
+    },
+    async getParticipant(name,identity){
+      if(!roomPattern.test(name)||!identityPattern.test(identity))throw fail('INVALID_ROOM_GRANT',422);
+      const participant=await rpc('GetParticipant',{room:name,identity},{roomAdmin:true,room:name},{allowMissing:true});
+      if(participant.alreadyGone===true)return null;
+      if(participant.identity!==identity)throw fail('LIVEKIT_PROVIDER_UNAVAILABLE');
+      return participant;
+    },
+    async updateBroadcastAudiencePermission(name,identity,mode){
+      if(roomKind!=='broadcast'||typeof name!=='string'||!roomPattern.test(name)||typeof identity!=='string'||!identityPattern.test(identity)||!audienceModes.includes(mode))throw fail('INVALID_ROOM_GRANT',422);
+      const sources=audienceSources(mode);
+      const participant=await rpc('UpdateParticipant',{room:name,identity,permission:{canSubscribe:true,canPublish:sources.length>0,canPublishData:false,canUpdateMetadata:false,canPublishSources:sources}},{roomAdmin:true,room:name});
+      if(participant.identity!==identity||!audiencePermissionMatches(participant.permission,mode))throw fail('LIVEKIT_PROVIDER_UNAVAILABLE');
+      return true;
+    },
     async deleteRoom(name){
-      if(!CLASS_ROOM.test(name))throw fail('INVALID_ROOM_GRANT',422);
+      if(!roomPattern.test(name))throw fail('INVALID_ROOM_GRANT',422);
       return rpc('DeleteRoom',{room:name},{roomCreate:true},{allowMissing:true});
     },
     async removeParticipant(name,identity,{revokeTokenTs=null}={}){
-      if(!CLASS_ROOM.test(name)||!IDENTITY.test(identity))throw fail('INVALID_ROOM_GRANT',422);
+      if(!roomPattern.test(name)||!identityPattern.test(identity))throw fail('INVALID_ROOM_GRANT',422);
       if(revokeTokenTs!==null&&(!Number.isSafeInteger(revokeTokenTs)||revokeTokenTs<1))
         throw fail('INVALID_ROOM_GRANT',422);
       // The provider accepts protobuf int64 JSON as a decimal string.

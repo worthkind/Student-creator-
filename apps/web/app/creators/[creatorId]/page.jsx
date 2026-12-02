@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {AuthorizedThumbnail} from '../../AuthorizedThumbnail.jsx';
 import {getHostedPublicCreator} from '../../../lib/hosted-public-creator.mjs';
 import HostedCreatorActions from '../../HostedCreatorActions.jsx';
-import {HostedCreatorTextPosts} from '../../HostedCreatorTextPosts.jsx';
+import {TextPostFeed} from '../../TextPostWorkspace.jsx';
 import {notFound} from 'next/navigation';
 import FollowButton from './FollowButton.jsx';
 import {getLocalPublicCreator,getLocalPublicCourses,getLocalCourseLessons,isLocalMode} from '../../../lib/local-public.mjs';
@@ -14,10 +14,12 @@ export async function generateMetadata({params}){
 export default async function CreatorProfile({params}){
  const {creatorId}=await params;
  if(!isLocalMode()){
+  const textEnabled=process.env.STUDENT_CREATORS_TEXT_POSTS_ENABLED==='true'&&process.env.STUDENT_CREATORS_TEXT_POSTS_SCHEMA_READY==='true';
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(creatorId))return notFound();
   let data;try{data=await getHostedPublicCreator({creatorId});}catch{return <main id="main" className="main"><p role="status">Creator profile unavailable.</p><Link href="/">Back to discovery</Link></main>;}
-  if(!data)return notFound();
+  if(!data)return textEnabled?<main id="main" className="main creator-profile-shell viewer-profile"><Link className="viewer-back" href="/">Back to discovery</Link><h1>Creator portfolio</h1><TextPostFeed creatorId={creatorId}/></main>:notFound();
   const {creator,posts}=data;
-  return <main id="main" className="main creator-profile-shell viewer-profile"><Link className="viewer-back watch-back" href="/"><span aria-hidden="true">←</span> Creator profile</Link><section className="public-creator-header"><div className="public-creator-cover"/><div className="public-creator-details"><div className="public-creator-avatar" aria-hidden="true">{creator.displayName.slice(0,1).toUpperCase()}</div><div><h1>{creator.displayName}</h1><p className="hint">@{creator.handle}</p>{creator.bio&&<p>{creator.bio}</p>}</div></div><HostedCreatorActions creatorId={creatorId}/></section><section className="creator-profile-posts"><h2>Lessons and videos</h2>{posts.length?<div className="viewer-profile-grid">{posts.map(p=><Link className="viewer-profile-post" href={'/lessons/'+p.id} key={p.id}><div className="viewer-profile-media" aria-hidden="true"><AuthorizedThumbnail lessonId={p.id}/><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></div><h3>{p.title}</h3><p className="hint">{p.courseCode}</p></Link>)}</div>:<p className="hint" role="status">No published lessons or videos yet.</p>}</section><HostedCreatorTextPosts creatorId={creatorId}/></main>;
+  return <main id="main" className="main creator-profile-shell viewer-profile"><Link className="viewer-back watch-back" href="/"><span aria-hidden="true">←</span> Creator profile</Link><section className="public-creator-header"><div className="public-creator-cover"/><div className="public-creator-details"><div className="public-creator-avatar" aria-hidden="true">{creator.displayName.slice(0,1).toUpperCase()}</div><div><h1>{creator.displayName}</h1><p className="hint">@{creator.handle}</p>{creator.bio&&<p>{creator.bio}</p>}</div></div><HostedCreatorActions creatorId={creatorId}/></section><section className="creator-profile-posts"><h2>Published posts</h2>{posts.length?<div className="viewer-profile-grid">{posts.map(p=><Link className="viewer-profile-post" href={'/lessons/'+p.id} key={p.id}><div className="viewer-profile-media" aria-hidden="true"><AuthorizedThumbnail lessonId={p.id}/><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></div><h3>{p.title}</h3><p className="hint">{p.courseCode}</p></Link>)}</div>:<p className="hint" role="status">No published videos yet.</p>}</section>{textEnabled&&<TextPostFeed creatorId={creatorId}/>}</main>;
  }
  let creator,posts;
  try{

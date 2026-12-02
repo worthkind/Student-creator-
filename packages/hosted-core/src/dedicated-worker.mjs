@@ -6,6 +6,7 @@ import {createClamdIdentityScanner,processNextIdentityScan} from './private-iden
 import {buildMediaSourceWorker} from './live-media-source.mjs';
 import {buildPayoutTransferWorker} from './payout-transfer-worker.mjs';
 import {hostedAuthDependencies,processHostedRecovery} from './hosted-auth-lifecycle.mjs';
+import {buildBroadcastCleanupWorker} from './creator-broadcast-runtime.mjs';
 const unavailable=()=>new Error('DEDICATED_WORKER_CONFIGURATION_UNAVAILABLE');
 export function buildDedicatedWorkerJobs(env=process.env,fetcher=fetch,{operationsFactory=buildHostedOperationsJobs,providerFactory=createPrivateIdentityProvider,scannerFactory=createClamdIdentityScanner,scan=processNextIdentityScan,recoveryFactory=hostedAuthDependencies,recover=processHostedRecovery}={}){
  if(env.STUDENT_CREATORS_BACKGROUND_WORKER_ENABLED!=='true'||env.STUDENT_CREATORS_DEDICATED_WORKER_ENABLED!=='true')throw unavailable();
@@ -27,6 +28,7 @@ export function buildDedicatedWorkerJobs(env=process.env,fetcher=fetch,{operatio
  }
  if(env.STUDENT_CREATORS_MEDIA_SOURCE_WORKER_ENABLED==='true'){const run=buildMediaSourceWorker({env,fetcher});jobs.push({name:'mediaSource',run});}
  if(env.STUDENT_CREATORS_PAYOUT_TRANSFER_WORKER_ENABLED==='true'){const run=buildPayoutTransferWorker({env,fetcher});jobs.push({name:'payoutTransfers',run});}
+ if(env.STUDENT_CREATORS_BROADCAST_CLEANUP_ENABLED==='true'){const run=buildBroadcastCleanupWorker({env,fetcher});jobs.push({name:'broadcastCleanup',run});}
  if(env.STUDENT_CREATORS_AUTH_RECOVERY_WORKER_ENABLED==='true'){
   const deps=recoveryFactory(env,fetcher);
   jobs.push({name:'authRecovery',run:async()=>{

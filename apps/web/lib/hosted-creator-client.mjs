@@ -29,7 +29,7 @@ export function hostedCreatorRequest(operation,input={}){
  case 'creatorPost':return json('/api/social/creatorPost',{text:bounded(input.text,3,2000),visibility:choice(input.visibility,['public','campus']),creationKey:key(input.creationKey)});
  case 'creatorPosts':return json('/api/social/creatorPosts',postPage(input));
  case 'creatorPostsByCreator':return json('/api/social/creatorPostsByCreator',postPage(input,{creatorId:id(input.creatorId)}));
- case 'creatorPostLike':case 'creatorPostUnlike':return json('/api/social/'+operation,{postId:id(input.postId)});
+ case 'creatorPostEngagement':case 'creatorPostLike':case 'creatorPostUnlike':return json('/api/social/'+operation,{postId:id(input.postId)});
  case 'reportCreatorPost':return json('/api/social/reportCreatorPost',{postId:id(input.postId),reason:bounded(input.reason,10,1000)});
  case 'creatorPostComments':return json('/api/social/creatorPostComments',postPage(input,{postId:id(input.postId)}));
  case 'creatorPostComment':return json('/api/social/creatorPostComment',{postId:id(input.postId),text:bounded(input.text,3,800),creationKey:key(input.creationKey)});
@@ -69,7 +69,7 @@ export function hostedCreatorRequest(operation,input={}){
  case 'comment':return json('/api/social/comment',{contentId:id(input.contentId),text:bounded(input.text,3,800),creationKey:key(input.creationKey),replyTo:input.replyTo?id(input.replyTo):null});
  case 'inbox':return json('/api/social/inbox',{before:input.before?id(input.before):null,limit:50});
  case 'thread':return json('/api/social/thread',{peerId:id(input.peerId),before:input.before?id(input.before):null,limit:100});
- case 'send':return json('/api/social/send',{peerId:id(input.peerId),text:bounded(input.text,1,2000)});
+ case 'send':return json('/api/social/send',{peerId:id(input.peerId),text:bounded(input.text,1,2000),...(input.creationKey!==undefined?{creationKey:key(input.creationKey)}:{})});
  case 'readMessages':{if(!Array.isArray(input.messageIds)||input.messageIds.length<1||input.messageIds.length>100||new Set(input.messageIds).size!==input.messageIds.length)throw Error('INVALID_IDS');return json('/api/social/readMessages',{peerId:id(input.peerId),messageIds:input.messageIds.map(id)});}
  case 'block':case 'unblock':return json('/api/social/'+operation,{peerId:id(input.peerId)});
  case 'notifications':return json('/api/social/notifications',{limit:100});

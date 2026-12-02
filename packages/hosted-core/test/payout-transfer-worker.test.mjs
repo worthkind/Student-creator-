@@ -14,7 +14,7 @@ test('real Paystack endpoint contract binds amount, recipient, reference, enviro
 });
 test('uncertain POST is never retried; a later lease verifies only',async()=>{
  let claimed=job,posts=0,gets=0,records=[];
- const store={claim:async()=>claimed,record:async(j,o)=>{records.push(o);return true;}};
+ const store={claim:async()=>claimed,authorizeDispatch:async()=>true,record:async(j,o)=>{records.push(o);return true;}};
  const provider={initiate:async()=>{posts++;throw Error('timeout');},verify:async()=>{gets++;if(gets===1)throw Error('unavailable');return {status:'success',code:data.transfer_code,fee:100};}};
  assert.deepEqual(await processPayoutTransfer({store,provider,allowDispatch:true}),{state:'retry'});
  claimed={...job,dispatch:false};assert.deepEqual(await processPayoutTransfer({store,provider,allowDispatch:false}),{state:'processed'});

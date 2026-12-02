@@ -225,7 +225,8 @@ test('Create separates gated text publishing from unavailable photo and live fea
   expect(Math.abs(tile.width-46)).toBeLessThanOrEqual(1);expect(Math.abs(tile.height-46)).toBeLessThanOrEqual(1);
   await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/sign-in');
   await page.goto('/create/post');
-  await expect(page.getByText('Text posts are not enabled in this environment yet. Nothing can be published.',{exact:true})).toBeVisible();
+  await expect(page).toHaveURL(/\/posts$/);
+  await expect(page.getByText('Text posts are not available yet.',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Share post',exact:true})).toHaveCount(0);expect(socialCalls).toBe(0);
  }finally{await context.close();}
 });

@@ -1,0 +1,32 @@
+'use client';
+import Link from 'next/link';
+import {useEffect,useRef,useState} from 'react';
+import {useHostedAccount} from './HostedAccountProvider.jsx';
+function canReplace(record,now=Date.now()){
+ return record?.method==='manual_id'&&(record.status==='rejected'||record.status==='pending'&&(Date.parse(record.expiresAt)<=now||['reserved','malicious','inconclusive'].includes(record.evidenceState)));
+}
+export function IdentityResubmissionControls({records}){
+ const account=useHostedAccount();const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[allowed,setAllowed]=useState(false);
+ const actor=account?.session.userId;
+ useEffect(()=>{let active=true;setAllowed(false);if(account?.identityResubmissionEnabled&&actor)account.creatorRequest('identityVersion',{action:'access'}).then(r=>{if(active)setAllowed(r.allowed===true);}).catch(()=>{});return()=>{active=false;};},[actor,account?.identityResubmissionEnabled]);
+ const current=records?.find(row=>row.method==='manual_id');
+ if(!account?.identityResubmissionEnabled||!actor||(!allowed&&!notice&&!(account.accountState?.profile&&!account.accountState.student&&canReplace(current))))return null;
+ return <section className="panel" aria-label="Evidence replacement">{allowed&&<Link className="quiet-button" href="/identity-review">Open authorized identity review</Link>}{account.accountState?.profile&&!account.accountState.student&&canReplace(current)&&<><h3>Replace verification evidence</h3><p className="hint">Start a new private request. The previous evidence and decision remain in the audit history. Your account is not automatically verified.</p><button type="button" className="quiet-button" disabled={busy} onClick={async()=>{setBusy(true);setNotice('');try{const out=await account.creatorRequest('identityVersion',{action:'replace',requestId:current.id});await account.reloadAccount();setNotice(out.status==='pending'?'New verification request available. Select it before uploading evidence.':'The replacement already has a recorded decision.');}catch{setNotice('Replacement was not confirmed. Check your current request before retrying.');}finally{setBusy(false);}}}>Start replacement request</button></>}{notice&&<p role="status">{notice}</p>}</section>;
+}
+export function ReviewerIdentityWorkspace(){
+ const account=useHostedAccount();const actor=account?.session.userId;
+ const [rows,setRows]=useState(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);const [opened,setOpened]=useState(null),[notes,setNotes]=useState({}),[days,setDays]=useState({});
+ const live=useRef(true);useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
+ async function load(){try{const out=await account.creatorRequest('identityVersion',{action:'queue'});if(!Array.isArray(out))throw Error('INVALID_QUEUE');if(live.current)setRows(out);}catch(e){if(live.current){setRows(null);setOpened(null);}throw e;}}
+ async function run(fn){setBusy(true);setError('');setNotice('');try{await fn();}catch{if(live.current)setError('The operation could not be confirmed. Refresh the authorized queue before retrying.');}finally{if(live.current)setBusy(false);}}
+ useEffect(()=>{setRows(null);setOpened(null);if(actor&&account?.identityResubmissionEnabled)void run(load);},[actor,account?.identityResubmissionEnabled]);
+ if(!account?.identityResubmissionEnabled)return <p role="status">Version-bound identity review is not available.</p>;
+ if(!actor)return <Link href="/sign-in">Sign in to review evidence</Link>;
+ async function download(row){
+  const {blob,filename}=await account.creatorRequest('identityReviewDownload',{requestId:row.requestId});
+  if(!live.current)return;const url=URL.createObjectURL(blob);
+  try{const a=document.createElement('a');a.href=url;a.download=filename;a.click();setOpened(row.uploadId);setNotice('Evidence released by the authorized server. Review it only on an approved workstation.');}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ }
+ async function review(row,decision){const out=await account.creatorRequest('identityVersion',{action:'review',requestId:row.requestId,uploadId:row.uploadId,decision,note:notes[row.requestId]||'',...(decision==='approve'?{days:Number(days[row.requestId])}:{})});if(out.id!==row.requestId||out.status!==(decision==='approve'?'approved':'rejected'))throw Error('UNCONFIRMED');setOpened(null);setNotice('Independent review recorded.');await load();}
+ return <section className="panel"><p className="hint">Review is independent. A clean scan only permits document access; it does not prove enrollment. Approve only under the existing authorized verification policy.</p><button className="quiet-button" type="button" disabled={busy} onClick={()=>run(load)}>Refresh review queue</button>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{rows===null?<p role="status">{busy?'Checking authorization…':'Review queue unavailable.'}</p>:rows.length===0?<p role="status">No pending evidence versions available.</p>:<ul className="review-list">{rows.map(row=><li key={row.uploadId}><h2>Request {row.requestId.slice(0,8)}</h2><p className="hint">Evidence {row.state} · expires {new Date(row.expiresAt).toLocaleDateString()}</p>{row.state==='clean'&&<button type="button" disabled={busy} onClick={()=>run(()=>download(row))}>Download reviewed evidence</button>}<label htmlFor={'reason-'+row.uploadId}>Independent review note</label><textarea id={'reason-'+row.uploadId} rows={2} minLength={10} maxLength={500} value={notes[row.requestId]||''} disabled={busy} onChange={e=>setNotes(prev=>({...prev,[row.requestId]:e.target.value}))}/><label htmlFor={'days-'+row.uploadId}>Approved eligibility duration (days)</label><input id={'days-'+row.uploadId} type="number" min={1} max={730} value={days[row.requestId]||''} disabled={busy} onChange={e=>setDays(prev=>({...prev,[row.requestId]:e.target.value}))}/><div className="button-row"><button type="button" disabled={busy||row.state!=='clean'||opened!==row.uploadId||(notes[row.requestId]||'').trim().length<10||!Number.isInteger(Number(days[row.requestId]))||Number(days[row.requestId])<1||Number(days[row.requestId])>730} onClick={()=>run(()=>review(row,'approve'))}>Approve exact version</button><button type="button" disabled={busy||(notes[row.requestId]||'').trim().length<10} onClick={()=>run(()=>review(row,'reject'))}>Reject exact version</button></div></li>)}</ul>}</section>;
+}
