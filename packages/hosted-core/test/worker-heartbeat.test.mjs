@@ -11,3 +11,9 @@ test('health denies absent, stale, future, oversized and malformed state',t=>{co
 test('health command distinguishes degraded live worker from unavailable process',t=>{const {path}=fixture(t);const run=()=>spawnSync(process.execPath,['scripts/check-worker-health.mjs'],{env:{...process.env,STUDENT_CREATORS_WORKER_HEARTBEAT_PATH:path},encoding:'utf8'});assert.equal(run().status,1);writeWorkerHeartbeat(path,'degraded');let r=run();assert.equal(r.status,0);assert.deepEqual(JSON.parse(r.stdout),{live:true,ready:false,state:'degraded'});writeWorkerHeartbeat(path,'tick_complete');r=run();assert.equal(r.status,0);assert.equal(JSON.parse(r.stdout).ready,true);clearWorkerHeartbeat(path);assert.equal(run().status,1);});
 
 test('a long bounded media dispatch and backoff is not mistaken for a crashed worker',t=>{const {path}=fixture(t);writeWorkerHeartbeat(path,'tick_complete',1000);assert.equal(readWorkerHealth(path,{now:1000+420000}).live,true);assert.equal(readWorkerHealth(path,{now:1000+WORKER_HEARTBEAT_MAX_AGE_MS}).live,true);assert.equal(readWorkerHealth(path,{now:1001+WORKER_HEARTBEAT_MAX_AGE_MS}).live,false);});
+test('scanner freshness recheck fits the complete admitted media operation plus backoff',context=>{
+ const {path}=fixture(context);
+ const upperBoundSeconds=45+20+8+60+90+20+8+10+8+90+8+8+60;
+ writeWorkerHeartbeat(path,'tick_complete',1000);
+ assert.equal(readWorkerHealth(path,{now:1000+upperBoundSeconds*1000}).live,true);
+});

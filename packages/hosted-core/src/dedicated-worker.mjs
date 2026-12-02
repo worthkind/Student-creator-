@@ -10,6 +10,7 @@ import {buildBroadcastCleanupWorker} from './creator-broadcast-runtime.mjs';
 const unavailable=()=>new Error('DEDICATED_WORKER_CONFIGURATION_UNAVAILABLE');
 export function buildDedicatedWorkerJobs(env=process.env,fetcher=fetch,{operationsFactory=buildHostedOperationsJobs,providerFactory=createPrivateIdentityProvider,scannerFactory=createClamdIdentityScanner,scan=processNextIdentityScan,recoveryFactory=hostedAuthDependencies,recover=processHostedRecovery}={}){
  if(env.STUDENT_CREATORS_BACKGROUND_WORKER_ENABLED!=='true'||env.STUDENT_CREATORS_DEDICATED_WORKER_ENABLED!=='true')throw unavailable();
+ if((env.STUDENT_CREATORS_IDENTITY_SCANNER_ENABLED==='true'||env.STUDENT_CREATORS_MEDIA_SOURCE_WORKER_ENABLED==='true')&&(env.TZ!=='UTC'||env.LC_ALL!=='C'))throw unavailable();
  const jobs=operationsFactory(env,fetcher,{eager:true});
  if(env.STUDENT_CREATORS_IDENTITY_SCANNER_ENABLED==='true'){
   if(env.STUDENT_CREATORS_IDENTITY_DATA_POLICY_APPROVED!=='true'||env.STUDENT_CREATORS_PRIVATE_IDENTITY_BUCKET!=='student-creators-private-identity')throw unavailable();

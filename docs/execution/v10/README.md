@@ -4,6 +4,10 @@
 
 ## Decisions
 
+Q1 operations update: [scanner freshness and readiness](../Q1_SCANNER_FRESHNESS_2026-12-02.md). A printable engine version no longer authorizes scan claims without valid current loaded-database metadata. Runtime remains unactivated on the real host; actual capacity, alerts and hosted/provider acceptance are outstanding.
+
+Reconnection follow-up: target-project read access remains denied; the current connector lists only unrelated Hotel. No query was run against that database. Fresh whole-branch reviewer Kant terminated at the usage limit without findings, not with approval; the review is no longer running. See the operations update for exact scope and next gates.
+
 Latest Q1 extension: [general creator video and Shorts](GENERAL_MEDIA_2026-12-02.md). The former course-required video gap now has a locally tested, default-off proposed web/schema integration, not hosted or native acceptance. Read this update before the historical remaining-work list below. No quarter or percentage was accepted.
 
 - Ruling: canonical text storage is `student_text_private.posts` from V10, not a second `public.social_creator_posts` table. Both conflicting proposals were unactivated. Preserve the older implementation at commit `250470ce42f13eff17d2143ba08c49bec03d5694`; port its engagement through migration 0034. Cost if wrong: silent loss of reactions/comments or paid-body exposure; explicit integration contracts block acceptance.

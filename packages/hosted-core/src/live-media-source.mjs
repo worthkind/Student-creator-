@@ -3,6 +3,7 @@ import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../pl
 import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {sha256} from './private-identity-api.mjs';
 import {createClamdIdentityScanner} from './private-identity-scanner.mjs';
+import {requireFreshScannerVersion} from './scanner-readiness.mjs';
 import {createMuxTestClient,createMuxVideoStore,reconcileMuxUpload,validUpload,safeUploadUrl} from './mux-video-api.mjs';
 const REF='jnkqmlbkkvccnxrgkpno',BUCKET='student-creators-private-media';
 export const MEDIA_MAX_BYTES=104857600;
@@ -98,8 +99,7 @@ export function createMediaSourceHandler({auth,store,storage,origin}={}){
  };
 }
 export async function processLiveMediaSource({store,storage,scanner,mux,muxStore,fetcher=fetch}={}){
- const version=await scanner.version();
- if(typeof version!=='string'||!/^ClamAV [\x20-\x7e]{1,112}$/.test(version))throw unavailable();
+ const version=requireFreshScannerVersion(await scanner.version());
  const job=await store.claim();if(job===null)return {state:'empty'};
  if(!job||!metadata(job)||!UUID.test(job.leaseId??'')||objectKey(job)!==job.objectKey)throw unavailable();
  const identity={id:job.id,leaseId:job.leaseId};let dispatch=false;
@@ -109,6 +109,7 @@ export async function processLiveMediaSource({store,storage,scanner,mux,muxStore
   if(!Buffer.isBuffer(bytes)||bytes.length!==job.bytes||!validMedia(bytes,job.mime)||sha256(bytes)!==job.digest)return await fail('review');
   const verdict=await scanner.scan(bytes);
   if(verdict==='malicious')return await fail('malicious');if(verdict!=='clean')return await fail('inconclusive');
+  if(requireFreshScannerVersion(await scanner.version())!==version)return await fail('inconclusive');
   const reservation=await store.begin({...identity,digest:job.digest,scanner:version});
   if(!UUID.test(reservation?.reservationId??''))return await fail('review');
   dispatch=true;
@@ -143,6 +144,7 @@ export function buildMediaSourceRoute({getEnv=()=>process.env,fetcher=fetch}={})
 }
 export function buildMediaSourceWorker({env=process.env,fetcher=fetch}={}){
  if(env.STUDENT_CREATORS_MEDIA_SOURCE_WORKER_ENABLED!=='true')throw unavailable();
+ if(env.TZ!=='UTC'||env.LC_ALL!=='C')throw unavailable();
  const cfg=config(env);
  const alias=names=>{const v=names.map(n=>env[n]).filter(s=>typeof s==='string'&&s.trim()).map(s=>s.trim());if(v.some(s=>s!==v[0]))throw unavailable();return v[0];};
  const mux=createMuxTestClient({tokenId:alias(['MUX_TOKEN_ID','mux_token_id']),tokenSecret:alias(['MUX_TOKEN_SECRET','mux_token_secret']),origin:env.STUDENT_CREATORS_MUX_UPLOAD_ORIGIN,testAsset:false,fetcher});

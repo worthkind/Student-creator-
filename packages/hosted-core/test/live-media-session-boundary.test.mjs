@@ -1,3 +1,5 @@
+import {freshScannerVersion} from './scanner-fixture.mjs';
+const scannerVersion=freshScannerVersion();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMediaSourceHandler,processLiveMediaSource,MEDIA_MAX_BYTES} from '../src/live-media-source.mjs';
@@ -29,9 +31,9 @@ test('valid current creator retains existing status and mutation contracts',asyn
 });
 test('worker scanner unavailability never consumes a lease; oversized jobs never reach storage',async()=>{
  let claims=0;await assert.rejects(processLiveMediaSource({scanner:{version:async()=>{throw Error('scanner offline');}},store:{claim:async()=>{claims++;}}}));assert.equal(claims,0);
- await assert.rejects(processLiveMediaSource({scanner:{version:async()=>'ClamAV fixture'},store:{claim:async()=>({id,creatorId,contentId,leaseId,objectKey,mime:'video/mp4',bytes:MEDIA_MAX_BYTES+1,digest})},storage:{read:async()=>{assert.fail('oversized job reached storage');}}}));
+ await assert.rejects(processLiveMediaSource({scanner:{version:async()=>scannerVersion},store:{claim:async()=>({id,creatorId,contentId,leaseId,objectKey,mime:'video/mp4',bytes:MEDIA_MAX_BYTES+1,digest})},storage:{read:async()=>{assert.fail('oversized job reached storage');}}}));
 });
 test('worker storage access failure stays quarantined and does not dispatch',async()=>{
- const events=[];const result=await processLiveMediaSource({scanner:{version:async()=>'ClamAV fixture',scan:async()=>assert.fail('scanner reached')},store:{claim:async()=>({id,creatorId,contentId,leaseId,objectKey,mime:'video/mp4',bytes:12,digest}),fail:async x=>{events.push(x);return true;},begin:async()=>assert.fail('dispatch started')},storage:{read:async()=>{throw Error('storage inaccessible');}},mux:{create:async()=>assert.fail('provider reached')}});
+ const events=[];const result=await processLiveMediaSource({scanner:{version:async()=>scannerVersion,scan:async()=>assert.fail('scanner reached')},store:{claim:async()=>({id,creatorId,contentId,leaseId,objectKey,mime:'video/mp4',bytes:12,digest}),fail:async x=>{events.push(x);return true;},begin:async()=>assert.fail('dispatch started')},storage:{read:async()=>{throw Error('storage inaccessible');}},mux:{create:async()=>assert.fail('provider reached')}});
  assert.deepEqual(result,{state:'retry'});assert.deepEqual(events,[{id,leaseId,verdict:'inconclusive'}]);
 });
