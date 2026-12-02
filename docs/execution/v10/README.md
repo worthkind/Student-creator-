@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Q1 configuration update: [authentication/payment separation](../Q1_AUTH_PAYMENT_SEPARATION_2026-12-02.md). The shared dedicated-project configuration reader no longer uses payment flags as an auth/media availability gate. Existing project/key, session, provider signature and financial approval boundaries remain. This does not finish independent media/payment domains or remove the remaining social/LiveKit/governance couplings.
+
 Q1 web update: [private creator upload recovery](../Q1_UPLOAD_RECOVERY_2026-12-02.md). The existing guarded immutable replacement RPC is now wired through the browser transport and studio, with fresh source matching and explicit acknowledgement. This is full-transfer restart before provider dispatch, not byte-range resume, uncertain-provider replay or hosted acceptance.
 
 Q1 operations update: [scanner freshness and readiness](../Q1_SCANNER_FRESHNESS_2026-12-02.md). A printable engine version no longer authorizes scan claims without valid current loaded-database metadata. Runtime remains unactivated on the real host; actual capacity, alerts and hosted/provider acceptance are outstanding.

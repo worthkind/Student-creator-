@@ -47,12 +47,22 @@ test('catalog route uses public-only credentials and rejects nonpublished',async
  assert.equal(res.status,200);assert.equal(json.items.length,1);assert.deepEqual(keySeen,[env.SUPABASE_PUBLISHABLE_KEY,env.SUPABASE_PUBLISHABLE_KEY]);
 });
 
-test('content entrypoints never contact wrong projects, live modes or mislabeled privileged public keys',async()=>{
+test('content entrypoints never contact wrong projects, unapproved runtimes or mislabeled privileged public keys',async()=>{
  let calls=0;const fetcher=async()=>{calls++;throw Error('unexpected');};
  for(const e of [{...env,APP_DATA_MODE:'local'},{...env,STUDENT_CREATORS_STAGING_APPROVED:'false'},
- {...env,STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},{...env,STUDENT_CREATORS_PROJECT_REF:'aaaaaaaaaaaaaaaaaaaa'},
+ {...env,STUDENT_CREATORS_PROJECT_REF:'aaaaaaaaaaaaaaaaaaaa'},
  {...env,SUPABASE_URL:'https://another.supabase.co'},{...env,SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_SERVICE_ROLE_KEY}]){
   assert.equal((await buildDraftRoute({getEnv:()=>e,fetcher,authFactory:createCurrentSupabaseAuth})(new Request('https://example.invalid/api/drafts',{method:'POST'}))).status,503);
   assert.equal((await buildCatalogRoute({getEnv:()=>e,fetcher})(new Request('https://example.invalid/api/lessons'))).status,503);
  }assert.equal(calls,0);
+});
+
+test('payment switches do not authorize anonymous drafts or change catalog public-key boundaries',async()=>{
+ const runtime={...env,STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'};
+ const calls=[],fetcher=async(input,options)=>{calls.push({input,options});return Response.json(input.pathname.endsWith('/courses')?[{id:course,active:true}]:[]);};
+ const draftResponse=await buildDraftRoute({getEnv:()=>runtime,fetcher,authFactory:createCurrentSupabaseAuth})(new Request('https://example.invalid/api/drafts',{method:'POST'}));
+ assert.equal(draftResponse.status,401);assert.deepEqual(calls,[]);
+ const catalogResponse=await buildCatalogRoute({getEnv:()=>runtime,fetcher})(new Request('https://example.invalid/api/lessons?courseId='+course));
+ assert.equal(catalogResponse.status,200);assert.ok(calls.length>0);
+ for(const call of calls){assert.equal(call.input.origin,env.SUPABASE_URL);assert.equal(call.options.method??'GET','GET');assert.equal(call.options.headers.apikey,env.SUPABASE_PUBLISHABLE_KEY);assert.equal(call.options.headers.authorization,undefined);}
 });
