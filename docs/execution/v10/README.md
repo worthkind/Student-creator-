@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Q1 runtime update: [independent media mode](../Q1_MEDIA_MODE_2026-12-02.md). The shared selector is wired through web and Mux source/playback/worker boundaries; deployment labels no longer force an explicitly selected media domain. This does not complete financial-action/domain separation or imply hosted operation.
+
 Q1 configuration update: [authentication/payment separation](../Q1_AUTH_PAYMENT_SEPARATION_2026-12-02.md). The shared dedicated-project configuration reader no longer uses payment flags as an auth/media availability gate. Existing project/key, session, provider signature and financial approval boundaries remain. This does not finish independent media/payment domains or remove the remaining social/LiveKit/governance couplings.
 
 Q1 web update: [private creator upload recovery](../Q1_UPLOAD_RECOVERY_2026-12-02.md). The existing guarded immutable replacement RPC is now wired through the browser transport and studio, with fresh source matching and explicit acknowledgement. This is full-transfer restart before provider dispatch, not byte-range resume, uncertain-provider replay or hosted acceptance.

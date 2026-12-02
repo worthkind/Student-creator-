@@ -4,6 +4,8 @@ Q1 update: [general media contracts, local evidence and activation gates](GENERA
 
 Configuration correction: [authentication/payment separation](../Q1_AUTH_PAYMENT_SEPARATION_2026-12-02.md). The dedicated Supabase reader now gates approved runtime/project/key roles independently of test/real payment switches. This does not authorize a financial action, open registration or change endpoint actor/request/session contracts. Consumer-specific feature and financial approval gates remain authoritative; full runtime-mode separation is not yet complete.
 
+Media runtime contract: [private/test/disabled selection](../Q1_MEDIA_MODE_2026-12-02.md). Existing Mux source/upload/playback/thumbnail routes and event worker share `STUDENT_CREATORS_MEDIA_MODE`; their actor, JSON, timeout, retry, signature and ownership contracts are unchanged. Explicit disabled/malformed configuration cannot fall back to a test uploader. Private normal assets still require source quarantine; selecting a mode never activates commerce or bypasses provider/policy gates.
+
 This is the proposed local integration, not an installed hosted schema. Existing compatible routes remain. The user bearer and current database permissions determine the actor; no browser-supplied creator/student/staff identity authorizes access. Keep server credentials out of clients, screenshots, logs and handoffs.
 
 ## HTTP and authorization

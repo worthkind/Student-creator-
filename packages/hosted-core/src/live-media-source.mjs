@@ -1,5 +1,6 @@
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readMediaMode} from '../../platform-core/src/media-mode.mjs';
 import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {sha256} from './private-identity-api.mjs';
 import {createClamdIdentityScanner} from './private-identity-scanner.mjs';
@@ -126,7 +127,7 @@ export async function processLiveMediaSource({store,storage,scanner,mux,muxStore
  }catch{return await fail(dispatch?'review':'inconclusive');}
 }
 function config(env){
- if(env.STUDENT_CREATORS_ENVIRONMENT!=='production'||env.STUDENT_CREATORS_MEDIA_SOURCE_POLICY_APPROVED!=='true'||env.STUDENT_CREATORS_MUX_LIVE_VIDEO_ENABLED!=='true'||env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED==='true')throw unavailable();
+ if(readMediaMode(env)!=='private'||env.STUDENT_CREATORS_MEDIA_SOURCE_POLICY_APPROVED!=='true'||env.STUDENT_CREATORS_MUX_LIVE_VIDEO_ENABLED!=='true'||env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED==='true')throw unavailable();
  const cfg=readDedicatedSupabaseRuntimeConfig(env,{server:true});
  if(!cfg||cfg.url!=='https://'+REF+'.supabase.co')throw unavailable();
  return cfg;

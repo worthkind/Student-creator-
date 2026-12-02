@@ -1,6 +1,7 @@
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {issueAuthorizedMuxPlayback} from './mux-playback.mjs';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readMediaMode} from '../../platform-core/src/media-mode.mjs';
 import {assetSnapshot,createMuxTestClient,safeUploadUrl,validUpload} from '../../mux-provider/src/mux-client.mjs';
 export {assetSnapshot,createMuxTestClient,safeUploadUrl,validUpload} from '../../mux-provider/src/mux-client.mjs';
 const REF='jnkqmlbkkvccnxrgkpno';
@@ -112,7 +113,8 @@ export function buildMuxVideoRoute({getEnv=()=>process.env,fetcher=fetch,playbac
  return async(request,context)=>{
   try{
    const env=getEnv();
-   const testAsset=env.STUDENT_CREATORS_ENVIRONMENT!=='production';
+   const mode=readMediaMode(env);if(mode==='disabled')throw unavailable();
+   const testAsset=mode==='test';
    if((testAsset&&env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED!=='true')||(!testAsset&&(env.STUDENT_CREATORS_MUX_LIVE_VIDEO_ENABLED!=='true'||env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED==='true')))throw unavailable();
    // Live video uploads must enter private quarantine; never expose Mux PUT URLs.
    if(!testAsset&&!playback&&!thumbnail)return json(409,{error:'MEDIA_SOURCE_UPLOAD_REQUIRED'});

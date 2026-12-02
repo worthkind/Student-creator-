@@ -445,7 +445,8 @@ jobs:
       - name: Verify isolated creator posts, retries and account switching
         env:
           APP_DATA_MODE: hosted
-          STUDENT_CREATORS_ENVIRONMENT: production
+          STUDENT_CREATORS_ENVIRONMENT: staging
+          STUDENT_CREATORS_MEDIA_MODE: private
           NEXT_PUBLIC_STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
           STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
           STUDENT_CREATORS_TEXT_POSTS_ENABLED: 'true'
@@ -467,7 +468,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://localhost:3000/sign-in >/dev/null
-          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs e2e/media-source-recovery.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs e2e/media-source-recovery.spec.mjs e2e/media-mode.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04
