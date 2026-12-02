@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Q1 update: [nonfinancial social/staff runtime](../Q1_NONFINANCIAL_RUNTIME_2026-12-03.md). Scoped nonfinancial operations no longer depend on unrelated payment flags; financial/paid-learning operations retain their legacy restrictions. Approved staging supports scoped identity review without pretending to be production. Local evidence: 795 Node, 34 targeted, 17 database steps/two restores, web build and 12 creator-browser cases. Independent review and exact-head CI must be recorded separately; no quarter was accepted.
+
 Q1 runtime update: [independent media mode](../Q1_MEDIA_MODE_2026-12-02.md). The shared selector is wired through web and Mux source/playback/worker boundaries; deployment labels no longer force an explicitly selected media domain. This does not complete financial-action/domain separation or imply hosted operation.
 
 Q1 configuration update: [authentication/payment separation](../Q1_AUTH_PAYMENT_SEPARATION_2026-12-02.md). The shared dedicated-project configuration reader no longer uses payment flags as an auth/media availability gate. Existing project/key, session, provider signature and financial approval boundaries remain. This does not finish independent media/payment domains or remove the remaining social/LiveKit/governance couplings.
@@ -12,7 +14,7 @@ Q1 web update: [private creator upload recovery](../Q1_UPLOAD_RECOVERY_2026-12-0
 
 Q1 operations update: [scanner freshness and readiness](../Q1_SCANNER_FRESHNESS_2026-12-02.md). A printable engine version no longer authorizes scan claims without valid current loaded-database metadata. Runtime remains unactivated on the real host; actual capacity, alerts and hosted/provider acceptance are outstanding.
 
-Reconnection follow-up: target-project read access remains denied; the current connector lists only unrelated Hotel. No query was run against that database. Fresh whole-branch reviewer Kant terminated at the usage limit without findings, not with approval; the review is no longer running. See the operations update for exact scope and next gates.
+Historical reconnection follow-up: target-project access was denied and an earlier connector listed only unrelated Hotel; no query was run against that database. The latest call instead returns `Unknown tool`, and the founder reports one connection. These observations do not identify the current connection's account or permissions. Earlier reviewer Kant terminated at the usage limit without findings; a newly requested review must return actual findings before it counts as evidence.
 
 Latest Q1 extension: [general creator video and Shorts](GENERAL_MEDIA_2026-12-02.md). The former course-required video gap now has a locally tested, default-off proposed web/schema integration, not hosted or native acceptance. Read this update before the historical remaining-work list below. No quarter or percentage was accepted.
 

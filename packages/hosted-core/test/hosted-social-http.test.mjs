@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHostedSocialHandler} from '../src/hosted-social-http.mjs';
-const projectRef='abcdefghij1234567890',actor='80c0c4f0-847e-4779-a83c-2ff1993f1921',peer='11111111-1111-4111-8111-111111111111',token='e30.eyJzdWIiOiJ0ZXN0In0.SIGNATUREonly';
+const projectRef='jnkqmlbkkvccnxrgkpno',actor='80c0c4f0-847e-4779-a83c-2ff1993f1921',peer='11111111-1111-4111-8111-111111111111',token='e30.eyJzdWIiOiJ0ZXN0In0.SIGNATUREonly';
 const env={APP_DATA_MODE:'hosted',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'true',STUDENT_CREATORS_PUBLIC_REGISTRATION:'false',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false',STUDENT_CREATORS_PROJECT_REF:projectRef,SUPABASE_URL:'https://'+projectRef+'.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTONLY_EXAMPLE_123456789'};
 function fixture({changes={},state={userId:actor,active:true,student:true,admin:false},reply={ok:true}}={}){
  const calls=[];
@@ -15,6 +15,38 @@ function fixture({changes={},state={userId:actor,active:true,student:true,admin:
  const run=(operation,input={},headers={},method='POST')=>handle(new Request('https://staging.example.invalid/api/social/'+operation,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(input)}:{})}),operation);
  return {calls,run};
 }
+
+test('follow and save remain current-session authorized independently of payment switches',async()=>{
+ for(const changes of [{STUDENT_CREATORS_ENVIRONMENT:'production',STUDENT_CREATORS_SOCIAL_ENABLED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'},
+  {STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'}]){
+  for(const [operation,input,rpc] of [['follow',{creatorId:peer},'social_follow_action'],['bookmark',{contentId:peer},'social_bookmark_action']]){
+   const result=fixture({changes});assert.equal((await result.run(operation,input)).status,200);
+   assert.equal(result.calls.length,3);assert.ok(result.calls[2][0].endsWith('/rpc/'+rpc));
+   for(const [url,options] of result.calls){assert.ok(url.startsWith('https://'+projectRef+'.supabase.co/'));assert.equal(options.headers.Authorization,'Bearer '+token);}
+  }
+  for(const [state,status] of [[{userId:actor,active:false,student:true,admin:false},401],[{userId:actor,active:true,student:false,admin:false},403],[{userId:peer,active:true,student:true,admin:true},503]]){
+   for(const [operation,input] of [['follow',{creatorId:peer}],['bookmark',{contentId:peer}]]){
+    const result=fixture({changes,state});assert.equal((await result.run(operation,input)).status,status);assert.equal(result.calls.length,2);
+   }
+  }
+ }
+});
+
+test('social HTTP rejects a foreign project before any request in staging as well as production',async()=>{
+ for(const deployment of ['staging','production']){
+  const result=fixture({changes:{STUDENT_CREATORS_ENVIRONMENT:deployment,STUDENT_CREATORS_SOCIAL_ENABLED:'true',STUDENT_CREATORS_PROJECT_REF:'aaaaaaaaaaaaaaaaaaaa',SUPABASE_URL:'https://aaaaaaaaaaaaaaaaaaaa.supabase.co'}});
+  assert.equal((await result.run('follow',{creatorId:peer})).status,503);assert.deepEqual(result.calls,[]);
+ }
+});
+
+test('opening nonfinancial social operations does not open existing finance or learning operations',async()=>{
+ for(const changes of [{STUDENT_CREATORS_ENVIRONMENT:'production',STUDENT_CREATORS_SOCIAL_ENABLED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'},
+  {STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'}]){
+  for(const [operation,input] of [['requestPayout',{amountKobo:20000,requestKey:'synthetic-request-123'}],['myPayouts',{}],['cancelPayout',{requestId:peer}],['myCreatorFinance',{}],['cancelClass',{classId:peer,reason:'Synthetic cancellation'}],['acceptHelp',{requestId:peer,quoteKobo:20000}],['unclassifiedFutureOperation',{}]]){
+   const result=fixture({changes});assert.equal((await result.run(operation,input)).status,503);assert.deepEqual(result.calls,[]);
+  }
+ }
+});
 test('disabled creator posts do not leak through the ordinary discovery operation',async()=>{
  const lesson={id:peer,kind:'lesson'},post={id:actor,kind:'text',previewText:'Synthetic gated post'};
  for(const operation of ['feed','search','creators','myRecommendations']){
@@ -83,7 +115,7 @@ test('private text report reads recheck current session, scoped role and unchang
  }
 });
 test('disabled staging, origin, missing bearer and oversized bodies do not contact provider',async()=>{
- for(const changes of [{STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'false'},{STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},{STUDENT_CREATORS_PROJECT_REF:'otherproject12345678'}]){
+ for(const changes of [{STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'false'},{STUDENT_CREATORS_STAGING_APPROVED:'false'},{STUDENT_CREATORS_PROJECT_REF:'otherproject12345678'}]){
   const x=fixture({changes});assert.equal((await x.run('inbox')).status,503);assert.equal(x.calls.length,0);
  }
  const x=fixture();assert.equal((await x.run('inbox',{}, {origin:'https://untrusted.example'})).status,403);
@@ -92,4 +124,4 @@ test('disabled staging, origin, missing bearer and oversized bodies do not conta
  assert.equal((await x.run('inbox',{}, {},'GET')).status,405);assert.equal(x.calls.length,0);
 });
 
-test('production social runtime only accepts the existing Student Creators project',async()=>{const ref='jnkqmlbkkvccnxrgkpno';const changes={STUDENT_CREATORS_ENVIRONMENT:'production',STUDENT_CREATORS_SOCIAL_ENABLED:'true',STUDENT_CREATORS_PROJECT_REF:ref,SUPABASE_URL:'https://'+ref+'.supabase.co',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true',STUDENT_CREATORS_STAGING_APPROVED:'false'};assert.equal((await fixture({changes}).run('inbox')).status,200);for(const patch of [{STUDENT_CREATORS_SOCIAL_ENABLED:'false'},{STUDENT_CREATORS_PROJECT_REF:projectRef,SUPABASE_URL:'https://'+projectRef+'.supabase.co'},{STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'}]){const f=fixture({changes:{...changes,...patch}});assert.equal((await f.run('inbox')).status,503);assert.equal(f.calls.length,0);}});
+test('production social runtime only accepts the existing Student Creators project',async()=>{const ref='jnkqmlbkkvccnxrgkpno';const changes={STUDENT_CREATORS_ENVIRONMENT:'production',STUDENT_CREATORS_SOCIAL_ENABLED:'true',STUDENT_CREATORS_PROJECT_REF:ref,SUPABASE_URL:'https://'+ref+'.supabase.co',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true',STUDENT_CREATORS_STAGING_APPROVED:'false'};assert.equal((await fixture({changes}).run('inbox')).status,200);for(const patch of [{STUDENT_CREATORS_SOCIAL_ENABLED:'false'},{STUDENT_CREATORS_PROJECT_REF:'abcdefghij1234567890',SUPABASE_URL:'https://abcdefghij1234567890.supabase.co'}]){const f=fixture({changes:{...changes,...patch}});assert.equal((await f.run('inbox')).status,503);assert.equal(f.calls.length,0);}});

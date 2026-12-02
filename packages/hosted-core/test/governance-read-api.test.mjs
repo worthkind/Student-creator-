@@ -43,6 +43,52 @@ function simulate({staff=true,roles=['governance_owner'],authenticatedId=staffId
  }
  return {handler:createHostedGovernanceHandler({getEnv:()=>({...env,...envPatch}),fetcher}),calls};
 }
+
+test('test-payment selection does not disable scoped identity queues or nonfinancial incident commands',async()=>{
+ const envPatch={STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'};
+ const send=(target,path,body)=>target.handler(new Request('https://app.example.test/api/governance/'+path,{method:'POST',headers:{authorization:'Bearer '+goodToken,'content-type':'application/json',origin:'https://app.example.test'},body:JSON.stringify(body)}),{segments:path.split('/')});
+ const reviewer=simulate({roles:['verification_reviewer'],envPatch});
+ assert.equal((await reviewer.handler(request('permissions'),{segments:['permissions']})).status,200);
+ assert.equal((await send(reviewer,'identity/queue',{limit:10})).status,200);
+ assert.ok(reviewer.calls.some(call=>call.url.endsWith('/rpc/week7_identity_queue')));
+ assert.equal((await send(simulate({roles:['finance_reviewer'],envPatch}),'identity/queue',{limit:10})).status,403);
+ const revoked=simulate({session:false,envPatch});
+ assert.equal((await send(revoked,'identity/queue',{limit:10})).status,401);
+ assert.equal(revoked.calls.some(call=>call.url.includes('/rest/v1/platform_staff')),false);
+ const responder=simulate({roles:['incident_responder'],envPatch});
+ assert.equal((await send(responder,'incidents',{category:'data_exposure',severity:'high',summary:'Synthetic nonfinancial incident for an isolated regression.'})).status,201);
+});
+
+test('governance financial and paid-learning commands retain the test-profile barrier before provider access',async()=>{
+ for(const envPatch of [{STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'},
+  {STUDENT_CREATORS_ENVIRONMENT:'staging',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'false'}]){
+ for(const path of ['finance/payouts','finance/payout-transfers','finance/payout-liabilities','finance/payouts/'+otherId+'/transfer','finance/access-reviews','learning/disputes','learning/disputes/'+otherId+'/resolve','learning/refunds/'+otherId+'/record']){
+  const result=simulate({envPatch});
+  const response=await result.handler(new Request('https://app.example.test/api/governance/'+path,{method:'POST',headers:{authorization:'Bearer '+goodToken,'content-type':'application/json'},body:'{}'}),{segments:path.split('/')});
+  assert.equal(response.status,503);assert.deepEqual(result.calls,[]);
+ }
+ }
+});
+
+test('approved staging permits scoped nonfinancial governance without a production label',async()=>{
+ const envPatch={STUDENT_CREATORS_ENVIRONMENT:'staging',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'};
+ for(const [roles,status] of [[['verification_reviewer'],200],[['finance_reviewer'],403]]){
+  const result=simulate({roles,envPatch});
+  const response=await result.handler(new Request('https://app.example.test/api/governance/identity/queue',{method:'POST',headers:{authorization:'Bearer '+goodToken,'content-type':'application/json'},body:JSON.stringify({limit:10})}),{segments:['identity','queue']});
+  assert.equal(response.status,status);
+ }
+ const unapproved=simulate({envPatch:{...envPatch,STUDENT_CREATORS_STAGING_APPROVED:'false'}});
+ assert.equal((await unapproved.handler(request('permissions'),{segments:['permissions']})).status,503);assert.deepEqual(unapproved.calls,[]);
+});
+
+test('read-only governance data does not depend on real-payment activation and still denies all POSTs',async()=>{
+ const result=simulate({envPatch:{STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'}});
+ const response=await result.handler(request('permissions'),{segments:['permissions']});
+ assert.equal(response.status,200);assert.equal((await response.json()).readOnly,true);
+ const before=result.calls.length;
+ const post=await result.handler(new Request('https://app.example.test/api/governance/incidents',{method:'POST',body:'{}'}),{segments:['incidents']});
+ assert.equal(post.status,503);assert.equal((await post.json()).error,'GOVERNANCE_READ_ONLY');assert.equal(result.calls.length,before);
+});
 const readOnlyEnv={STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'true',
  STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false',STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'};
 test('disabled hosted governance does not contact Supabase at all',async()=>{
@@ -81,7 +127,6 @@ test('read-only GETs retain anonymous, revoked, inactive-staff and capability de
 test('invalid explicit read-only profiles fail before provider access',async()=>{
  for(const patch of [
   {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'false',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'},
-  {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'true',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},
   {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'TRUE',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'},
   {STUDENT_CREATORS_GOVERNANCE_READ_ONLY:'typo',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false'}
  ]){
@@ -119,7 +164,7 @@ test('every registered POST command is rejected in read-only mode before provide
   }
  }
 });
-test('unset and false read-only flags preserve normal mode; test payments remain excluded',async()=>{
+test('unset and false read-only flags preserve normal scoped metadata access with either payment profile',async()=>{
  const normal=simulate();
  const normalPermissions=await normal.handler(request('permissions'),{segments:['permissions']});
  assert.equal(normalPermissions.status,200);
@@ -128,9 +173,8 @@ test('unset and false read-only flags preserve normal mode; test payments remain
  assert.equal((await explicitlyFalse.handler(request('permissions'),{segments:['permissions']})).status,200);
  const testPayments=simulate({envPatch:{STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'}});
  const response=await testPayments.handler(request('permissions'),{segments:['permissions']});
- assert.equal(response.status,503);
- assert.equal((await response.json()).error,'GOVERNANCE_DISABLED');
- assert.equal(testPayments.calls.length,0);
+ assert.equal(response.status,200);
+ assert.equal(Object.hasOwn(await response.json(),'readOnly'),false);
 });
 test('authenticated active staff gets only stored role capabilities; metadata has no effect',async()=>{
  const {handler,calls}=simulate({roles:['verification_reviewer']});

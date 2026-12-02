@@ -163,13 +163,13 @@ export function createHostedGovernanceHandler({getEnv=()=>process.env,fetcher=fe
    const readOnly=readOnlyValue==='true';
    const invalidReadOnly=readOnlyValue!==undefined&&readOnlyValue!==''&&
     readOnlyValue!=='true'&&readOnlyValue!=='false';
-   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||
-      invalidReadOnly||(readOnly&&(env?.STUDENT_CREATORS_STAGING_APPROVED!=='true'||env?.STUDENT_CREATORS_REAL_PAYMENT_ENABLED!=='false'))||
-      (!readOnly&&env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true'))
+   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||
+      invalidReadOnly||(readOnly&&env?.STUDENT_CREATORS_STAGING_APPROVED!=='true'))
      return denied(503,'GOVERNANCE_DISABLED');
    const config=readDedicatedSupabaseRuntimeConfig(env,{server:true});
    if(!config)return denied(503,'GOVERNANCE_DISABLED');
    if(readOnly&&verb==='POST')return denied(503,'GOVERNANCE_READ_ONLY');
+   if(command&&(command.scope==='finance.review'||path.startsWith('learning/'))&&(env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true'))return denied(503,'GOVERNANCE_DISABLED');
    const match=BEARER.exec(request.headers.get('authorization')??'');
    if(!match||match[1].length>8192)return denied(401,'AUTH_REQUIRED');
    const auth=createCurrentSupabaseAuth({url:config.url,publicKey:config.publishableKey,serverKey:config.serverKey,requireStudent:false,fetcher});
