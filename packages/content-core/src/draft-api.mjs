@@ -63,6 +63,10 @@ export function createDraftHandler({auth, store, audit=()=>{}}) {
       });
       const normalized={creatorId:draft.creatorId,institutionId:draft.institutionId,courseId:draft.courseId,topicId:draft.topicId,title:draft.title,description:draft.description,previewText:draft.previewText,rightsAttested:true};
       const creationHash=createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+      const currentUser=await auth.getUser(token);
+      if(currentUser?.id!==user.id)return invalid('AUTH_REQUIRED',401);
+      const currentProfile=await store.getProfile(user.id);
+      if(!currentProfile?.verifiedAt||currentProfile.suspended||currentProfile.institutionId!==draft.institutionId)return invalid('CAMPUS_VERIFICATION_REQUIRED',403);
       const result=await store.insertDraftOnce({draft,creationKey,creationHash});
       if(result.conflict) return invalid('IDEMPOTENCY_KEY_CONFLICT',409);
       const item=result.item;

@@ -1,6 +1,15 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id=v=>{if(typeof v!=='string'||!UUID.test(v))throw Error('INVALID_ID');return v;};
 const fail=(code,status)=>Object.assign(Error(code),{status});
+const postLimit=(value,max=50,fallback=30)=>{const limit=value??fallback;if(!Number.isSafeInteger(limit)||limit<1||limit>max)throw Error('INVALID_LIMIT');return limit;};
+function postPage(input,fields={}){
+ const result={...fields,limit:postLimit(input.limit)};
+ if(input.beforeCreatedAt!=null||input.beforeId!=null){
+  if(typeof input.beforeCreatedAt!=='string'||input.beforeCreatedAt.length>40||!Number.isFinite(Date.parse(input.beforeCreatedAt)))throw Error('INVALID_CURSOR');
+  result.beforeCreatedAt=input.beforeCreatedAt;result.beforeId=id(input.beforeId);
+ }
+ return result;
+}
 export function validateIdentityFile(file){
  if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type)||file.size<8||file.size>4194304)throw Error('INVALID_IDENTITY_FILE');
  return file;
@@ -17,6 +26,17 @@ export function validateUploadDestination(value){
 export function hostedCreatorRequest(operation,input={}){
  const json=(path,body,extra={})=>({path,method:'POST',body:JSON.stringify(body),headers:{'content-type':'application/json',...extra}});
  switch(operation){
+ case 'creatorPost':return json('/api/social/creatorPost',{text:bounded(input.text,3,2000),visibility:choice(input.visibility,['public','campus']),creationKey:key(input.creationKey)});
+ case 'creatorPosts':return json('/api/social/creatorPosts',postPage(input));
+ case 'creatorPostsByCreator':return json('/api/social/creatorPostsByCreator',postPage(input,{creatorId:id(input.creatorId)}));
+ case 'creatorPostLike':case 'creatorPostUnlike':return json('/api/social/'+operation,{postId:id(input.postId)});
+ case 'reportCreatorPost':return json('/api/social/reportCreatorPost',{postId:id(input.postId),reason:bounded(input.reason,10,1000)});
+ case 'creatorPostComments':return json('/api/social/creatorPostComments',postPage(input,{postId:id(input.postId)}));
+ case 'creatorPostComment':return json('/api/social/creatorPostComment',{postId:id(input.postId),text:bounded(input.text,3,800),creationKey:key(input.creationKey)});
+ case 'removeCreatorPostComment':return json('/api/social/removeCreatorPostComment',{postId:id(input.postId),commentId:id(input.commentId)});
+ case 'reportCreatorPostComment':return json('/api/social/reportCreatorPostComment',{postId:id(input.postId),commentId:id(input.commentId),reason:bounded(input.reason,10,1000)});
+ case 'creatorPostReportQueue':case 'creatorPostCommentReportQueue':return json('/api/social/'+operation,{limit:postLimit(input.limit,100,100)});
+ case 'reviewCreatorPostReport':case 'reviewCreatorPostCommentReport':return json('/api/social/'+operation,{id:id(input.id),decision:choice(input.decision,['hide','dismiss']),reason:bounded(input.reason,5,1000)});
  case 'initializeIdentity':return json('/api/account/onboarding',{});
  case 'draft':{
   const {courseId,title,description,previewText,rightsAttested,creationKey}=input;

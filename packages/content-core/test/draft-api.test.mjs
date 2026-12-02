@@ -50,6 +50,22 @@ test('invalid bearer identity blocks publish',async()=>{
   const {handler,calls}=makeDependencies({auth:{async getUser(){return null;}}});const r=await bodyOf(await handler(makeRequest()));
   assert.equal(r.status,401);assert.equal(calls.insert,0);
 });
+test('session revocation or actor change during metadata reads prevents draft persistence',async()=>{
+  for(const current of [null,{id:ID.outside}]){
+    let reads=0;
+    const {handler,calls}=makeDependencies({auth:{async getUser(){return ++reads===1?{id:ID.student}:current;}}});
+    const result=await bodyOf(await handler(makeRequest()));
+    assert.equal(result.status,401);assert.equal(calls.insert,0);assert.deepEqual(calls.audit,[]);
+  }
+});
+test('changed eligibility or institution during metadata reads prevents draft persistence',async()=>{
+  for(const current of [null,{institutionId:ID.school,verifiedAt:null,suspended:false},{institutionId:ID.school,verifiedAt:'2026-11-19',suspended:true},{institutionId:ID.outside,verifiedAt:'2026-11-19',suspended:false}]){
+    let reads=0;
+    const {handler,calls}=makeDependencies({store:{async getProfile(){return ++reads===1?{institutionId:ID.school,verifiedAt:'2026-11-19',suspended:false}:current;}}});
+    const result=await bodyOf(await handler(makeRequest()));
+    assert.equal(result.status,403);assert.equal(calls.insert,0);assert.deepEqual(calls.audit,[]);
+  }
+});
 test('unverified and suspended users cannot create drafts',async()=>{
   for(const p of [{institutionId:ID.school,verifiedAt:null,suspended:false},{institutionId:ID.school,verifiedAt:'2026-11-19',suspended:true}]){
     const {handler,calls}=makeDependencies({store:{async getProfile(){return p;}}});const r=await bodyOf(await handler(makeRequest()));

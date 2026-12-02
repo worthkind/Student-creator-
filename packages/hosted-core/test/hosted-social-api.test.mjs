@@ -4,9 +4,21 @@ import {createHostedSocialClient} from '../src/hosted-social-api.mjs';
 const projectRef='abcdefghij1234567890',publishableKey='sb_publishable_TESTONLY_EXAMPLE_123456789',accessToken='e30.eyJzdWIiOiJ0ZXN0In0.SIGNATUREonly';
 const actor='80c0c4f0-847e-4779-a83c-2ff1993f1921',peer='11111111-1111-4111-8111-111111111111';
 const user={id:actor,email:'verified@example.test',email_confirmed_at:'2026-11-24T00:00:00Z',is_anonymous:false};
-function fixture({session=true,eligible=true,reply={ok:true},status=200}={}){
+test('creator pagination preserves PostgreSQL microsecond cursors without millisecond normalization',async()=>{
+ for(const operation of ['creatorPosts','creatorPostsByCreator','creatorPostComments']){
+  for(const cursor of ['2026-11-30T10:00:00.123456Z','2026-11-30T10:00:00.123456+00:00','2026-11-30T11:00:00.123456+01:00']){
+   const x=fixture();await x.run(operation,{...(operation==='creatorPostsByCreator'?{creatorId:peer}:operation==='creatorPostComments'?{postId:peer}:{}),beforeCreatedAt:cursor,beforeId:peer});
+   assert.equal(JSON.parse(x.calls[1].options.body)._before_created,cursor);
+  }
+  for(const cursor of ['2026-02-30T10:00:00.123456Z','2026-11-30T24:00:00Z','2026-11-30T10:00:00.1234567Z','2026-11-30T10:00:00+14:01']){
+   const x=fixture();await assert.rejects(x.run(operation,{...(operation==='creatorPostsByCreator'?{creatorId:peer}:operation==='creatorPostComments'?{postId:peer}:{}),beforeCreatedAt:cursor,beforeId:peer}),{status:422});
+   assert.equal(x.calls.length,1);
+  }
+ }
+});
+function fixture({session=true,eligible=true,admin=true,reply={ok:true},status=200}={}){
  const calls=[];
- const client=createHostedSocialClient({projectRef,publishableKey,isCurrentSession:async()=>session,authorizeStudent:async()=>eligible,fetchImpl:async(url,options)=>{
+ const client=createHostedSocialClient({projectRef,publishableKey,isCurrentSession:async()=>session,authorizeStudent:async()=>eligible,authorizeAdmin:async()=>admin,fetchImpl:async(url,options)=>{
   calls.push({url,options});
   if(url.endsWith('/auth/v1/user'))return Response.json(user);
   return status===204?new Response(null,{status}):Response.json(reply,{status});
@@ -57,6 +69,75 @@ test('community membership and available class discovery retain own-account and 
  let url=new URL(x.calls[1].url);assert.equal(url.pathname,'/rest/v1/social_community_members');assert.equal(url.searchParams.get('user_id'),'eq.'+actor);assert.equal(url.searchParams.get('course.active'),'eq.true');
  await x.run('availableClasses',{classId:peer,limit:3});url=new URL(x.calls[3].url);assert.equal(url.pathname,'/rest/v1/interactive_classes');assert.equal(url.searchParams.get('id'),'eq.'+peer);assert.equal(url.searchParams.get('status'),'in.(scheduled,room_open)');assert.equal(url.searchParams.get('limit'),'3');assert.match(url.searchParams.get('ends_at'),/^gt\.\d{4}-/);assert.equal(url.searchParams.get('select').includes('room_name'),false);assert.equal(x.calls[3].options.headers.Authorization,'Bearer '+accessToken);
  for(const op of ['myCommunities','availableClasses']){const y=fixture({eligible:false});await assert.rejects(y.run(op),{status:403});assert.equal(y.calls.length,1);const z=fixture();await assert.rejects(z.run(op,{userId:peer}),{status:422});assert.equal(z.calls.length,1);}
+});
+
+test('general creator text posts use a separate, bounded cursor and verified-author RPC contract',async()=>{
+ const x=fixture();
+ await x.run('creatorPosts');
+ assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_page');
+ assert.deepEqual(JSON.parse(x.calls[1].options.body),{_before_created:null,_before_id:null,_limit:30});
+ await x.run('creatorPosts',{beforeCreatedAt:'2026-11-27T12:00:00.000Z',beforeId:peer,limit:12});
+ assert.deepEqual(JSON.parse(x.calls[3].options.body),{_before_created:'2026-11-27T12:00:00.000Z',_before_id:peer,_limit:12});
+ await x.run('creatorPost',{text:'  A student creator post  ',visibility:'campus',creationKey:'creator-post-key-0001'});
+ assert.deepEqual(JSON.parse(x.calls[5].options.body),{_action:'create',_input:{text:'A student creator post',visibility:'campus',creationKey:'creator-post-key-0001'}});
+ await x.run('creatorPostLike',{postId:peer});
+ assert.equal(x.calls[7].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_like_action');
+ assert.deepEqual(JSON.parse(x.calls[7].options.body),{_post:peer,_enabled:true});
+ await x.run('creatorPostUnlike',{postId:peer});
+ assert.deepEqual(JSON.parse(x.calls[9].options.body),{_post:peer,_enabled:false});
+ await x.run('reportCreatorPost',{postId:peer,reason:'A synthetic report reason'});
+ assert.deepEqual(JSON.parse(x.calls[11].options.body),{_action:'report',_input:{postId:peer,reason:'A synthetic report reason'}});
+ for(const [operation,input] of [
+  ['creatorPosts',{beforeId:peer}],['creatorPosts',{beforeCreatedAt:'2026-02-30T12:00:00Z',beforeId:peer}],
+  ['creatorPosts',{limit:51}],['creatorPost',{text:'Too short',visibility:'private',creationKey:'creator-post-key-0001'}],
+  ['creatorPost',{text:'A valid body',visibility:'public',creationKey:'short'}],['creatorPost',{text:'A valid body',visibility:'public',creationKey:'creator-post-key-0001',authorId:peer}],
+  ['creatorPostLike',{postId:peer,userId:actor}],['creatorPostUnlike',{postId:'bad'}],
+  ['reportCreatorPost',{postId:peer,reason:'short'}]
+ ]){const y=fixture();await assert.rejects(y.run(operation,input),{status:422});assert.equal(y.calls.length,1);}
+ const ineligible=fixture({eligible:false});await assert.rejects(ineligible.run('creatorPost',{text:'A valid body',visibility:'public',creationKey:'creator-post-key-0001'}),{status:403});assert.equal(ineligible.calls.length,1);
+});
+
+test('reported creator posts use an independent admin-only queue and audited hide or dismiss command',async()=>{
+ const x=fixture();await x.run('creatorPostReportQueue',{limit:20});
+ assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_report_queue');
+ assert.deepEqual(JSON.parse(x.calls[1].options.body),{_limit:20});
+ await x.run('reviewCreatorPostReport',{id:peer,decision:'hide',reason:'Synthetic policy review'});
+ assert.deepEqual(JSON.parse(x.calls[3].options.body),{_id:peer,_decision:'hide',_reason:'Synthetic policy review'});
+ const denied=fixture({admin:false});await assert.rejects(denied.run('creatorPostReportQueue'),{status:403});assert.equal(denied.calls.length,1);
+ for(const input of [{limit:101},{limit:0}])await assert.rejects(fixture().run('creatorPostReportQueue',input),{status:422});
+ await assert.rejects(fixture().run('reviewCreatorPostReport',{id:peer,decision:'dismiss',reason:'tiny'}),{status:422});
+});
+
+test('creator-post comments use bounded cursors, allowlisted mutations and admin review contracts',async()=>{
+ const x=fixture();await x.run('creatorPostComments',{postId:peer,limit:12});
+ assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_comments_page');
+ assert.deepEqual(JSON.parse(x.calls[1].options.body),{_post:peer,_before_created:null,_before_id:null,_limit:12});
+ await x.run('creatorPostComments',{postId:peer,beforeCreatedAt:'2026-11-27T12:00:00.000Z',beforeId:actor});
+ assert.deepEqual(JSON.parse(x.calls[3].options.body),{_post:peer,_before_created:'2026-11-27T12:00:00.000Z',_before_id:actor,_limit:30});
+ await x.run('creatorPostComment',{postId:peer,text:'A useful comment',creationKey:'creator-comment-key-0001'});
+ assert.deepEqual(JSON.parse(x.calls[5].options.body),{_action:'create',_post:peer,_input:{text:'A useful comment',creationKey:'creator-comment-key-0001'}});
+ await x.run('removeCreatorPostComment',{postId:peer,commentId:actor});
+ assert.deepEqual(JSON.parse(x.calls[7].options.body),{_action:'remove',_post:peer,_input:{commentId:actor}});
+ await x.run('reportCreatorPostComment',{postId:peer,commentId:actor,reason:'Synthetic comment report reason'});
+ assert.deepEqual(JSON.parse(x.calls[9].options.body),{_action:'report',_post:peer,_input:{commentId:actor,reason:'Synthetic comment report reason'}});
+ await assert.rejects(fixture().run('creatorPostComments',{postId:peer,beforeId:actor}),{status:422});
+ await assert.rejects(fixture().run('creatorPostComment',{postId:peer,text:'ok',creationKey:'creator-comment-key-0001'}),{status:422});
+ await assert.rejects(fixture().run('reportCreatorPostComment',{postId:peer,commentId:actor,reason:'short'}),{status:422});
+ await assert.rejects(fixture().run('creatorPostComments',{postId:peer,userId:actor}),{status:422});
+ const admin=fixture({admin:true});await admin.run('creatorPostCommentReportQueue',{limit:10});
+ assert.equal(admin.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_comment_report_queue');
+ await admin.run('reviewCreatorPostCommentReport',{id:peer,decision:'hide',reason:'Synthetic policy decision'});
+ assert.equal(admin.calls[3].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_review_creator_post_comment_report');
+ await assert.rejects(fixture({admin:false}).run('creatorPostCommentReportQueue'),{status:403});
+});
+
+test('creator profile text-post page is bounded and uses only the verified-author RPC',async()=>{
+ const x=fixture();await x.run('creatorPostsByCreator',{creatorId:peer,limit:12});
+ assert.equal(x.calls[1].url,'https://'+projectRef+'.supabase.co/rest/v1/rpc/social_creator_post_author_page');
+ assert.deepEqual(JSON.parse(x.calls[1].options.body),{_creator:peer,_before_created:null,_before_id:null,_limit:12});
+ await x.run('creatorPostsByCreator',{creatorId:peer,beforeCreatedAt:'2026-11-27T12:00:00.000Z',beforeId:actor});
+ assert.deepEqual(JSON.parse(x.calls[3].options.body),{_creator:peer,_before_created:'2026-11-27T12:00:00.000Z',_before_id:actor,_limit:30});
+ for(const input of [{creatorId:peer,beforeId:actor},{creatorId:peer,beforeCreatedAt:'2026-02-30T12:00:00Z',beforeId:actor},{creatorId:peer,limit:51},{creatorId:peer,userId:actor}])await assert.rejects(fixture().run('creatorPostsByCreator',input),{status:422});
 });
 
 test('short draft format and exact likes use actor-bound authenticated operations',async()=>{const x=fixture();await x.run('setDraftFormat',{contentId:peer,format:'short'});assert.equal(new URL(x.calls[1].url).pathname,'/rest/v1/rpc/creator_draft_format');assert.deepEqual(JSON.parse(x.calls[1].options.body),{_content:peer,_format:'short'});await x.run('isLiked',{contentId:peer});const url=new URL(x.calls[3].url);assert.equal(url.searchParams.get('user_id'),'eq.'+actor);assert.equal(url.searchParams.get('content_id'),'eq.'+peer);assert.equal(url.searchParams.get('limit'),'1');await assert.rejects(fixture().run('setDraftFormat',{contentId:peer,format:'photo'}),{status:422});await assert.rejects(fixture({eligible:false}).run('setDraftFormat',{contentId:peer,format:'short'}),{status:403});await assert.rejects(fixture().run('isLiked',{contentId:peer,userId:peer}),{status:422});});

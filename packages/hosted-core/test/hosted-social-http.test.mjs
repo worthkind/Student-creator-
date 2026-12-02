@@ -3,17 +3,28 @@ import assert from 'node:assert/strict';
 import {createHostedSocialHandler} from '../src/hosted-social-http.mjs';
 const projectRef='abcdefghij1234567890',actor='80c0c4f0-847e-4779-a83c-2ff1993f1921',peer='11111111-1111-4111-8111-111111111111',token='e30.eyJzdWIiOiJ0ZXN0In0.SIGNATUREonly';
 const env={APP_DATA_MODE:'hosted',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'true',STUDENT_CREATORS_PUBLIC_REGISTRATION:'false',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false',STUDENT_CREATORS_PROJECT_REF:projectRef,SUPABASE_URL:'https://'+projectRef+'.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_TESTONLY_EXAMPLE_123456789'};
-function fixture({changes={},state={userId:actor,active:true,student:true,admin:false}}={}){
+function fixture({changes={},state={userId:actor,active:true,student:true,admin:false},reply={ok:true}}={}){
  const calls=[];
  const handle=createHostedSocialHandler({env:{...env,...changes},fetchImpl:async(url,opts)=>{
   calls.push([url,opts]);
   if(url.endsWith('/auth/v1/user'))return Response.json({id:actor,email:'synthetic@example.invalid',email_confirmed_at:'2026-11-24',is_anonymous:false});
   if(url.endsWith('/rpc/social_session_state'))return Response.json(state);
-  return Response.json({ok:true});
+  return Response.json(reply);
  }});
  const run=(operation,input={},headers={},method='POST')=>handle(new Request('https://staging.example.invalid/api/social/'+operation,{method,headers:{authorization:'Bearer '+token,'content-type':'application/json',...headers},...(method==='POST'?{body:JSON.stringify(input)}:{})}),operation);
  return {calls,run};
 }
+test('disabled creator posts do not leak through the ordinary discovery operation',async()=>{
+ const lesson={id:peer,kind:'lesson'},post={id:actor,kind:'text',previewText:'Synthetic gated post'};
+ for(const operation of ['feed','search','creators','myRecommendations']){
+  const disabled=fixture({reply:[lesson,post]});
+  assert.deepEqual(await (await disabled.run(operation)).json(),[lesson]);
+  assert.equal(disabled.calls.at(-1)[0].includes('social_discover_with_posts'),false);
+ }
+ const enabled=fixture({reply:[lesson,post],changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'}});
+ assert.deepEqual(await (await enabled.run('feed')).json(),[lesson,post]);
+ assert.ok(enabled.calls.at(-1)[0].endsWith('/rpc/social_discover_with_posts'));
+});
 test('actual HTTP handler verifies Auth, checks current session, then calls fixed RPC with same bearer',async()=>{
  const x=fixture(),res=await x.run('send',{peerId:peer,text:'question'});
  assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'private, no-store');
@@ -32,6 +43,22 @@ test('separate admin role is required for report queues and course role assignme
  assert.ok(staff.calls[2][0].endsWith('/rpc/social_report_queue'));
  assert.equal((await staff.run('setCommunityModerator',{courseId:peer,userId:actor,enabled:true,reason:'Approved role'})).status,200);
  assert.equal((await staff.run('send',{peerId:peer,text:'not enrolled'})).status,403);
+});
+test('general creator posts stay closed until explicitly enabled and then call only the fixed RPC',async()=>{
+ const disabled=fixture();assert.equal((await disabled.run('creatorPost',{text:'A creator post',visibility:'public',creationKey:'http-creator-post-key-01'})).status,503);assert.equal(disabled.calls.length,0);
+ assert.equal((await disabled.run('creatorPostLike',{postId:peer})).status,503);assert.equal(disabled.calls.length,0);
+ assert.equal((await disabled.run('creatorPostComments',{postId:peer})).status,503);assert.equal(disabled.calls.length,0);
+ assert.equal((await disabled.run('creatorPostsByCreator',{creatorId:peer})).status,503);assert.equal(disabled.calls.length,0);
+ const enabled=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'}});
+ assert.equal((await enabled.run('creatorPost',{text:'A creator post',visibility:'public',creationKey:'http-creator-post-key-01'})).status,200);
+ assert.ok(enabled.calls[2][0].endsWith('/rpc/social_creator_post_action'));
+ assert.equal((await enabled.run('creatorPostLike',{postId:peer})).status,200);assert.ok(enabled.calls[5][0].endsWith('/rpc/social_creator_post_like_action'));
+ const comments=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'}});
+ assert.equal((await comments.run('creatorPostComments',{postId:peer})).status,200);assert.ok(comments.calls[2][0].endsWith('/rpc/social_creator_post_comments_page'));
+ const creatorPage=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'}});
+ assert.equal((await creatorPage.run('creatorPostsByCreator',{creatorId:peer})).status,200);assert.ok(creatorPage.calls[2][0].endsWith('/rpc/social_creator_post_author_page'));
+ const staff=fixture({changes:{STUDENT_CREATORS_CREATOR_POSTS_ENABLED:'true'},state:{userId:actor,active:true,student:false,admin:true}});
+ assert.equal((await staff.run('creatorPostReportQueue')).status,200);assert.ok(staff.calls[2][0].endsWith('/rpc/social_creator_post_report_queue'));
 });
 test('disabled staging, origin, missing bearer and oversized bodies do not contact provider',async()=>{
  for(const changes of [{STUDENT_CREATORS_SOCIAL_STAGING_ENABLED:'false'},{STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},{STUDENT_CREATORS_PROJECT_REF:'otherproject12345678'}]){

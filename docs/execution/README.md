@@ -1,8 +1,10 @@
 # Main execution handbook
 
+Latest intake: [V10 reconciliation, 2026-12-02](V10_RECONCILIATION_2026-12-02.md). The package itself is missing; the reported 65% is not independently verified. The checkpoint separates actual branch integration and corrections from unprovided patches and unaccepted readiness.
+
 Current delivery: [Q1–Q4 contract](QUARTERLY_DELIVERY_AND_INTEGRATION_CONTRACT.md) and [provider connection checkpoint](PROVIDER_CONNECTION_CHECKPOINT_2026-11-29.md). These record the founder's updated quarter sequence, browser configuration authorization and actual provider setup evidence.
 
-Continuation: [regular ChatGPT handoff](CHATGPT_CONTINUATION_HANDOFF.md) and [2026-11-30 validation](Q1_HANDOFF_VALIDATION_2026-11-30.md). The handoff explains the product, tool limitations, current implementation, unresolved dependencies and next tasks without credentials.
+Continuation: [regular ChatGPT handoff](CHATGPT_CONTINUATION_HANDOFF.md), [2026-11-30 validation](Q1_HANDOFF_VALIDATION_2026-11-30.md) and [creator-post integration](Q1_CREATOR_POST_INTEGRATION_2026-11-30.md). The handoff explains the product, tool limitations, current implementation, unresolved dependencies and next tasks without credentials.
 
 GitHub Issues are authoritative; this handbook is an execution companion, not a second tracker. Use the approved Q1 review branch and PR #94, not direct main changes. Historical checkpoint: 732920328390a329fb0c17ec7e191b1e87ca2185; CI 45267457299 had four successful jobs. Inspect the latest exact-head checks; this historical result does not certify new work.
 

@@ -44,7 +44,7 @@ test('isolated hosted frontend exercises community, checkout, history and respon
   if(op==='isFollowing')return r.fulfill({json:followed?[{creator_id:order}]:[]});
   if(op==='follow'||op==='unfollow'){expect(body.creatorId).toBe(order);followed=op==='follow';return r.fulfill({json:{following:followed}});}
   if(op==='comment'){commentReply=body.replyTo;return r.fulfill({json:{id:lesson,replayed:false}});}
-  if(op==='feed'){if(body.institutionId)expect(body.institutionId).toBe(course);return r.fulfill({json:[{id:lesson,creatorId:order,title:'Isolated original content',displayName:'Test creator',institutionName:'Test campus',courseCode:'MTH101',previewText:'Fixture only',priceKobo:30000,following:false}]});}
+  if(op==='feed'){if(body.institutionId)expect(body.institutionId).toBe(course);return r.fulfill({json:[{id:lesson,creatorId:order,title:'Isolated original content',displayName:'Test creator',institutionName:'Test campus',courseCode:'MTH101',previewText:'Fixture only',priceKobo:30000,following:false},{id:order,kind:'text',creatorId:order,previewText:'Disabled creator text must not appear',publishedAt:'2026-11-30T10:00:00Z'}]});}
   if(op==='bookmarks'||op==='isBookmarked')return r.fulfill({json:saved?[{content_id:lesson,created_at:'2026-11-25T10:00:00Z'}]:[]});
   if(op==='bookmark'||op==='unbookmark'){saved=op==='bookmark';return r.fulfill({json:{bookmarked:saved,replayed:false}});}
   if(op==='availableClasses')return r.fulfill({json:body.classId?sessions.filter(c=>c.id===body.classId):sessions});
@@ -67,6 +67,7 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await page.addInitScript(({actor,lesson})=>{localStorage.setItem('student-creators:resume:'+actor+':'+lesson,'65');Object.defineProperty(navigator,'share',{value:undefined,configurable:true});},{actor,lesson});
  await page.goto('/');
  await expect(page.getByRole('region',{name:'Continue watching'}).getByRole('link')).toContainText('Resume at 1:05');
+ await expect(page.getByText('Disabled creator text must not appear',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('textbox',{name:'Search visible posts',exact:true})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Play Worthkind introduction',exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Live',exact:true})).toHaveCount(0);
@@ -132,6 +133,7 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await expect(page.locator('main').getByRole('searchbox')).toHaveCount(0);
  await expect(page.getByText('Results for “Python”',{exact:true})).toBeVisible();
  await expect(page.locator('.viewer-search-page .watch-catalog')).toBeVisible();
+ await expect(page.getByText('Results for “Python”',{exact:true})).toHaveCount(1);
  await page.getByRole('navigation',{name:'Search categories'}).getByRole('link',{name:'Videos'}).click();
  await expect(page.getByRole('link',{name:'Isolated original content',exact:true})).toBeVisible();
  await page.getByRole('navigation',{name:'Search categories'}).getByRole('link',{name:'Shorts'}).click();
@@ -205,7 +207,28 @@ test('guest community overview exposes public metadata without private discussio
  }finally{await context.close();}
 });
 
-test('Create mirrors the six Brilliant entry points without falsely enabling unsupported publishing',async({browser})=>{const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});try{const page=await context.newPage();await page.route('**/api/hosted-auth/refresh',r=>r.fulfill({status:401,json:{error:'AUTH_REQUIRED'}}));await page.goto('/create');const rows=page.locator('.create-options > li');await expect(rows).toHaveCount(6);await expect(rows.nth(0)).toContainText('Upload a video');await expect(rows.nth(1)).toContainText('Create a short');await expect(rows.nth(2).locator('[aria-disabled=true]')).toContainText('Photo or text post');await expect(rows.nth(3)).toContainText('Go live');await expect(rows.nth(4)).toContainText('Your drafts');await expect(rows.nth(5)).toContainText('Creator studio');const first=await rows.nth(0).boundingBox(),second=await rows.nth(1).boundingBox(),tile=await rows.nth(0).locator('.community-preview-symbol').boundingBox();expect(first).not.toBeNull();expect(second).not.toBeNull();expect(tile).not.toBeNull();expect(Math.abs(second.y-first.y-84)).toBeLessThanOrEqual(1);expect(Math.abs(tile.width-46)).toBeLessThanOrEqual(1);expect(Math.abs(tile.height-46)).toBeLessThanOrEqual(1);await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/sign-in');}finally{await context.close();}});
+test('Create separates gated text publishing from unavailable photo and live features',async({browser})=>{
+ const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
+ try{
+  const page=await context.newPage();let socialCalls=0;
+  await page.route('**/api/hosted-auth/refresh',route=>route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}}));
+  await page.route('**/api/social/**',route=>{socialCalls++;return route.fulfill({status:503,json:{error:'HOSTED_SOCIAL_DISABLED'}});});
+  await page.goto('/create');
+  const rows=page.locator('.create-options > li');
+  await expect(rows).toHaveCount(7);
+  for(const title of ['Write a post','Photo post','Go live'])await expect(rows.filter({hasText:title}).locator('[aria-disabled=true]')).toBeVisible();
+  await expect(rows.nth(0)).toContainText('Upload a video');await expect(rows.nth(1)).toContainText('Create a short');
+  await expect(rows.nth(5)).toContainText('Your drafts');await expect(rows.nth(6)).toContainText('Creator studio');
+  const first=await rows.nth(0).boundingBox(),second=await rows.nth(1).boundingBox(),tile=await rows.nth(0).locator('.community-preview-symbol').boundingBox();
+  expect(first).not.toBeNull();expect(second).not.toBeNull();expect(tile).not.toBeNull();
+  expect(Math.abs(second.y-first.y-84)).toBeLessThanOrEqual(1);
+  expect(Math.abs(tile.width-46)).toBeLessThanOrEqual(1);expect(Math.abs(tile.height-46)).toBeLessThanOrEqual(1);
+  await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/sign-in');
+  await page.goto('/create/post');
+  await expect(page.getByText('Text posts are not enabled in this environment yet. Nothing can be published.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Share post',exact:true})).toHaveCount(0);expect(socialCalls).toBe(0);
+ }finally{await context.close();}
+});
 
 test('Brilliant gallery keeps mobile navigation compact and desktop Community split into columns',async({browser})=>{
  const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});

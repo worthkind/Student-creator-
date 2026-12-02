@@ -129,6 +129,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/migrations/0019_week01_paystack_hosted_bridge.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/paystack_hosted_bridge.sql
 
+      - name: Verify private storage migration and default-deny contracts in disposable PostgreSQL
+        run: |
+          psql -1 -v ON_ERROR_STOP=1 -f db/tests/private_storage_bootstrap.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0009_private_storage_buckets.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_storage_buckets_hosted.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_storage_write_denials_hosted.sql
+
       - name: Verify isolated production live payment schema (no provider calls)
         run: |
           set -euo pipefail
@@ -152,6 +159,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-communities.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-communities.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-discovery.sql
+          psql -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-posts.test.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-discovery.test.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-engagement.test.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-comments.test.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-pages.test.sql
+          psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-creator-post-isolation.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-discovery.test.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-comments.sql
           psql -v ON_ERROR_STOP=1 -f tasks/W04-social/hosted-comments.test.sql
@@ -192,6 +206,7 @@ jobs:
           for n in messaging communities discovery comments notifications reports message-pages restrictions session-rls likes; do
             psql -v ON_ERROR_STOP=1 -f "tasks/W04-social/hosted-${n}.sql"
           done
+          psql -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W06-interactive-classes-and-learning-services/hosted-live-learning.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W06-interactive-classes-and-learning-services/hosted-live-learning-commerce.sql
           psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-governance.sql
@@ -270,6 +285,9 @@ jobs:
 
       - name: Verify concurrent invited identity initialization in isolated PostgreSQL
         run: bash tasks/W01-invited-onboarding/test-concurrent-initializers.sh
+
+      - name: Verify actor-wide creator comment quota under concurrent posts
+        run: bash tasks/W04-social/test-concurrent-creator-comment-quota.sh
 
       - name: Restore disposable PostgreSQL backup into isolated database
         env:
@@ -379,6 +397,42 @@ jobs:
           done
           curl -fsS http://localhost:3000/api/local/health >/dev/null
           (cd apps/web && npx playwright test --config=playwright.payment.config.mjs --workers=1 --reporter=line)
+
+  browser-creator-posts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked web dependencies and Chromium
+        working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify isolated creator posts, retries and account switching
+        env:
+          APP_DATA_MODE: hosted
+          NEXT_PUBLIC_STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_STAGING_APPROVED: 'true'
+          STUDENT_CREATORS_REAL_PAYMENT_ENABLED: 'false'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npm run build --prefix apps/web
+          npm run start --prefix apps/web -- -p 3000 > "$RUNNER_TEMP/creator-posts-browser.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:3000/sign-in >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/creator-posts-browser.log"; exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3000/sign-in >/dev/null
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04

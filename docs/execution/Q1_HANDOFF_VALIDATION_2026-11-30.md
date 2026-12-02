@@ -23,7 +23,7 @@ The browser runner uses optional `PLAYWRIGHT_BASE_URL` to isolate port 3100 with
 
 PR #94 is the review destination: https://github.com/worthkind/Student-creator-/pull/94 . Commit `cf8128688075d260c9b411633f5d699b2de63bf4` had all 11 checks pass before this package. Its CI is not evidence for the later integration. The publication commit containing this document must receive its own complete checks; consult the PR's exact current head and run logs.
 
-No workflow edits are included here. Proposed onboarding/status SQL workflow additions remain pending authorized workflow publication; do not claim they run in remote CI. No remote merge, Vercel deployment, hosted migration, public enrollment, payment, refund or payout is authorized by this checkpoint.
+No workflow edits were included in the original handoff package. Subsequent identity-workflow commit `8ebb27810aa667f05b19cd2481f5cf6066d9605e` published the approved onboarding/status SQL checks through the existing GitHub connector; all 11 checks passed at that exact SHA. See the later [creator-post checkpoint](Q1_CREATOR_POST_INTEGRATION_2026-11-30.md) for subsequent code and verification. No remote merge, Vercel deployment, hosted migration, public enrollment, payment, refund or payout is authorized by this checkpoint.
 
 Remaining Q1 identity, migration reconciliation, real scanned-media/provider journey, worker capacity, hosted two-account and delivery-domain acceptance remain open. See the quarterly contract and provider checkpoint. Existing unpublished creator-text-post/native work is described in the handoff rather than silently discarded or counted as accepted functionality.
 

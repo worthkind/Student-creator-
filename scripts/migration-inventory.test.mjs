@@ -3,8 +3,22 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { collectSqlInventory } from './migration-inventory.mjs';
+
+test('repository production migrations have unique numeric versions', async () => {
+  const inventory = await collectSqlInventory(fileURLToPath(new URL('../', import.meta.url)));
+  assert.deepEqual(inventory.duplicateProductionVersions, []);
+});
+
+test('database CI references every proposed core and production migration', async () => {
+  const root = fileURLToPath(new URL('../', import.meta.url));
+  const inventory = await collectSqlInventory(root);
+  const workflow = await readFile(join(root, '.github/workflows/ci.yml'), 'utf8');
+  const missing = inventory.files.filter(({path}) => /^(?:db\/migrations|db\/production)\//.test(path) && !workflow.includes(path)).map(({path}) => path);
+  assert.deepEqual(missing, []);
+});
 
 async function createFixture() {
   const root = await mkdtemp(join(tmpdir(), 'sql-inventory-'));

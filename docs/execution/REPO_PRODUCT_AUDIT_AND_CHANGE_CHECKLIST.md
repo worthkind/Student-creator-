@@ -56,7 +56,8 @@
 - [ ] Review **PR #92, “Full-height Shorts with overlaid social controls”**: open and reported checks successful; preserve its concurrent Shorts work and reconcile with current feed/creator UI rather than overwriting it.
 - [ ] Review **PR #91, worker readiness**: open and reported checks successful; it changes explicit hosted readiness to require a healthy worker tick. Treat this as readiness signaling, not proof that a production worker is deployed or correctly sized.
 - [ ] Audit the many older draft PRs (including #32, #42, #44–#79): GitHub currently reports many as dirty and/or with failed checks. Cherry-pick only reviewed, still-needed behavior; do not merge a stack of stale branches wholesale.
-- [ ] Resolve production migration number collision before combining branches: current local branch contains `db/production/0021_invited_identity_onboarding.sql`; another local infrastructure/product branch contains a `0021_creator_text_posts.sql`. Assign a unique canonical sequence, update references/tests, then compare to installed Supabase versions before any migration proposal.
+- [x] Resolve the repository production migration collision: creator text posts use `0023_creator_text_posts.sql` after invited identity `0021` and owner status `0022`, with a uniqueness regression and disposable installation tests. See `Q1_CREATOR_POST_INTEGRATION_2026-11-30.md`.
+- [ ] Separately reconcile those source versions/hashes/definitions/grants against installed Supabase migrations before any hosted installation. Repository uniqueness does not establish installed equivalence.
 
 ### B. Complete Week 1 foundation (first release gate)
 
