@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {hostedCreatorRequest,validateIdentityFile,validateVideoFile,validateUploadDestination,putMuxVideo,readMuxStatus} from './hosted-creator-client.mjs';
 const id='11111111-1111-4111-8111-111111111111';
+test('general draft browser payload uses null course, not a placeholder identifier',()=>{
+ const body={title:'Original story',description:'',previewText:'A preview',rightsAttested:true,creationKey:'unique-key-123456'};
+ for(const courseId of [undefined,null,''])assert.equal(JSON.parse(hostedCreatorRequest('draft',{...body,courseId}).body).courseId,null);
+ assert.throws(()=>hostedCreatorRequest('draft',{...body,courseId:'fake-course'}));
+});
 test('creator post browser operations reach their fixed API routes without caller identity fields',()=>{
  const cursor='2026-11-30T10:00:00.123456+00:00';
  const cases=[

@@ -21,6 +21,7 @@ export function createSupabaseDraftDependencies({url,publicKey,serverKey,fetcher
   return {
     auth:authFactory({url,publicKey,serverKey,fetcher,requireStudent:true}),
     store:{
+      async getGeneralMediaAvailability(){return await api('rpc/general_media_available',{method:'POST',body:{}})===true;},
       async getProfile(id){const r=await one('student_profiles',{user_id:`eq.${requireUUID(id)}`});return r?{institutionId:r.institution_id,verifiedAt:r.verified_at,suspended:r.suspended}:null;},
       async getCourse(id){const r=await one('courses',{id:`eq.${requireUUID(id)}`});return r?{id:r.id,institutionId:r.institution_id,active:r.active}:null;},
       async getTopic(id){const r=await one('course_topics',{id:`eq.${requireUUID(id)}`});return r?{id:r.id,courseId:r.course_id}:null;},

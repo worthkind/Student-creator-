@@ -1,6 +1,7 @@
 -- Disposable production-schema restore target only.
 DO $$ DECLARE q jsonb; BEGIN
  IF current_database()<>'campus_ci_live_restore' THEN RAISE EXCEPTION 'Wrong restore target'; END IF;
+ IF public.general_media_available() OR has_table_privilege('service_role','student_catalog_private.general_media_activation','UPDATE') THEN RAISE EXCEPTION 'Restored general media activation boundary unsafe'; END IF;
  IF (SELECT count(*) FROM live_finance.receipts WHERE transaction_id='9700022221')<>1 OR (SELECT count(*) FROM live_finance.journal WHERE transaction_id='9700022221')<3 THEN RAISE EXCEPTION 'Live financial history missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.orders o JOIN public.entitlements e ON e.order_id=o.id WHERE o.content_id='f3050000-0000-4000-8000-000000000001' AND o.environment='live' AND o.status='paid' AND e.state='active') THEN RAISE EXCEPTION 'Restored entitlement missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM live_finance.reversal_inbox) THEN RAISE EXCEPTION 'Durable reversal queue missing'; END IF;

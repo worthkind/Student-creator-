@@ -42,7 +42,7 @@ export function hostedCreatorRequest(operation,input={}){
   const {courseId,title,description,previewText,rightsAttested,creationKey}=input;
   if(typeof creationKey!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(creationKey))throw Error('INVALID_DRAFT_KEY');
   if(typeof title!=='string'||title.trim().length<3||title.length>160||typeof description!=='string'||description.length>2500||typeof previewText!=='string'||previewText.length>800||rightsAttested!==true)throw Error('INVALID_DRAFT');
-  return json('/api/lessons/drafts',{courseId:id(courseId),title:title.trim(),description:description.trim(),previewText:previewText.trim(),rightsAttested:true},{'idempotency-key':creationKey});
+  return json('/api/lessons/drafts',{courseId:courseId===undefined||courseId===null||courseId===''?null:id(courseId),title:title.trim(),description:description.trim(),previewText:previewText.trim(),rightsAttested:true},{'idempotency-key':creationKey});
  }
  case 'identity':{const file=validateIdentityFile(input.file);return {path:'/api/identity/evidence/'+id(input.requestId),method:'POST',body:file,headers:{'content-type':file.type}};}
  case 'restrictions':return json('/api/social/creatorRestrictions',{});

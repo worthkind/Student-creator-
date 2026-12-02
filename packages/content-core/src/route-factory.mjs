@@ -1,5 +1,6 @@
 import {readDedicatedSupabaseRuntimeConfig} from './supabase-runtime-config.mjs';
 import {createDraftHandler} from './draft-api.mjs';
+import {generalMediaEnabled} from './general-media-runtime.mjs';
 import {createSupabaseDraftDependencies} from './supabase-draft-store.mjs';
 import {createCatalogHandler,createSupabaseCatalogStore} from './catalog-api.mjs';
 import {createModerationHandler,createSupabaseModerationDependencies} from './moderation-api.mjs';
@@ -15,7 +16,7 @@ export function buildDraftRoute({getEnv=()=>process.env,fetcher=fetch,audit,auth
       if(!config)return outage();
       if(typeof authFactory!=='function')return unavailable();
       const {auth,store}=createSupabaseDraftDependencies({url:config.url,publicKey:config.publishableKey,serverKey:config.serverKey,fetcher,authFactory});
-      return await createDraftHandler({auth,store,audit})(request);
+      return await createDraftHandler({auth,store,audit,allowGeneral:generalMediaEnabled(getEnv())})(request);
     }catch{return Response.json({error:'SERVICE_UNAVAILABLE'},{status:503,headers:{'cache-control':'no-store'}});}
   };
 }

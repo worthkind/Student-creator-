@@ -311,6 +311,10 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/student_groups.sql
           psql -1 -v ON_ERROR_STOP=1 -f db/production/0034_canonical_text_engagement.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/canonical_text_engagement.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0035_general_creator_media.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/general_creator_media.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/live_payment_contract.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/paid_text_commerce.sql
 
       - name: Verify canonical actor-wide comment quota under concurrent posts
         run: PGDATABASE=campus_ci_live bash tasks/W04-social/test-concurrent-creator-comment-quota.sh
@@ -445,6 +449,8 @@ jobs:
           STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
           STUDENT_CREATORS_TEXT_POSTS_ENABLED: 'true'
           STUDENT_CREATORS_TEXT_POSTS_SCHEMA_READY: 'true'
+          STUDENT_CREATORS_GENERAL_MEDIA_ENABLED: 'true'
+          STUDENT_CREATORS_GENERAL_MEDIA_SCHEMA_READY: 'true'
           STUDENT_CREATORS_STAGING_APPROVED: 'true'
           STUDENT_CREATORS_REAL_PAYMENT_ENABLED: 'false'
           NEXT_TELEMETRY_DISABLED: '1'
@@ -460,7 +466,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://localhost:3000/sign-in >/dev/null
-          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04

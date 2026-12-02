@@ -26,12 +26,12 @@ function requireOwner(actor, item) {
 }
 
 /** Validate and normalize a metadata-only draft; assets/body stored separately. */
-export function prepareLessonDraft({ actor, course, topic = null, input } = {}) {
+export function prepareLessonDraft({ actor, course, topic = null, input, allowGeneral = false } = {}) {
   requireStudent(actor);
-  if (!course || !uuid.test(course.id) || course.institutionId !== actor.institutionId || course.active === false) {
+  if (!(allowGeneral === true && course === null) && (!course || !uuid.test(course.id) || course.institutionId !== actor.institutionId || course.active === false)) {
     reject('WRONG_COURSE', 'Selected course is unavailable to this student');
   }
-  if (topic && (!uuid.test(topic.id) || topic.courseId !== course.id)) {
+  if (topic && (!course || !uuid.test(topic.id) || topic.courseId !== course.id)) {
     reject('WRONG_TOPIC', 'Topic does not belong to the selected course');
   }
   if (!input || typeof input.title !== 'string' || typeof input.description !== 'string' || typeof input.previewText !== 'string') {
@@ -44,7 +44,7 @@ export function prepareLessonDraft({ actor, course, topic = null, input } = {}) 
     reject('INVALID_CONTENT', 'Lesson title, summary or preview length is invalid');
   }
   if (input.rightsAttested !== true) reject('RIGHTS_REQUIRED', 'Creator must attest ownership or permission to publish');
-  return Object.freeze({ creatorId:actor.id, institutionId:actor.institutionId, courseId:course.id, topicId:topic?.id ?? null, title, description, previewText, status:'draft', rightsAttested:true });
+  return Object.freeze({ creatorId:actor.id, institutionId:actor.institutionId, courseId:course?.id ?? null, topicId:topic?.id ?? null, title, description, previewText, status:'draft', rightsAttested:true });
 }
 
 /** Transition DRAFT/REJECTED to review only if media scan/transcode is complete. */

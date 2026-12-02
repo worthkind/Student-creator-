@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Latest Q1 extension: [general creator video and Shorts](GENERAL_MEDIA_2026-12-02.md). The former course-required video gap now has a locally tested, default-off proposed web/schema integration, not hosted or native acceptance. Read this update before the historical remaining-work list below. No quarter or percentage was accepted.
+
 - Ruling: canonical text storage is `student_text_private.posts` from V10, not a second `public.social_creator_posts` table. Both conflicting proposals were unactivated. Preserve the older implementation at commit `250470ce42f13eff17d2143ba08c49bec03d5694`; port its engagement through migration 0034. Cost if wrong: silent loss of reactions/comments or paid-body exposure; explicit integration contracts block acceptance.
 - Ruling: keep `/create/post` as a redirect to `/posts`. Do not run its old immediate-publish writer or fabricate rights attestation. The legacy create RPC is rejected; clients must use the versioned canonical draft/review contract. Cost if wrong: an old client must update; accepting automatic publication would be unsafe.
 - Ruling: reported text/comments require database `content.moderate`, current session and reviewer independence, not generic platform-admin alone. The HTTP adapter leaves scoped authorization to that fixed RPC; ordinary actors get database denial. Existing non-text admin endpoints retain their original checks. Cost if wrong: missing role grants deny legitimate review rather than widening privileges.

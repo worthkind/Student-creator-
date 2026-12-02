@@ -1,5 +1,7 @@
 # V10 integration contracts and connection gates
 
+Q1 update: [general media contracts, local evidence and activation gates](GENERAL_MEDIA_2026-12-02.md). The existing draft endpoint now has an explicitly gated nullable course context; general discovery, private media authorization and commerce keep their existing actor/access contracts. No hosted schema or runtime flag was changed.
+
 This is the proposed local integration, not an installed hosted schema. Existing compatible routes remain. The user bearer and current database permissions determine the actor; no browser-supplied creator/student/staff identity authorizes access. Keep server credentials out of clients, screenshots, logs and handoffs.
 
 ## HTTP and authorization

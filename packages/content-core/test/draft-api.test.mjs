@@ -24,10 +24,34 @@ function makeDependencies(overrides={}) {
     ...overrides.store
   };
   const auth={async getUser(){return {id:ID.student};},...overrides.auth};
-  const handler=createDraftHandler({auth,store,audit:record=>calls.audit.push(record)});
+  const handler=createDraftHandler({auth,store,allowGeneral:overrides.allowGeneral,audit:record=>calls.audit.push(record)});
   return {handler,calls};
 }
 const bodyOf=async response=>({status:response.status,...await response.json()});
+test('general video drafts need both runtime permission and database activation',async()=>{
+  const body={...BODY,courseId:null,topicId:null,title:'My original travel story'};
+  for(const override of [{},{allowGeneral:true},{allowGeneral:true,store:{async getGeneralMediaAvailability(){return false;}}}]){
+    const {handler,calls}=makeDependencies(override);
+    assert.equal((await handler(makeRequest(body))).status,503);assert.equal(calls.insert,0);
+  }
+  const {handler}=makeDependencies({allowGeneral:true,store:{async getGeneralMediaAvailability(){return true;}}});
+  const first=await bodyOf(await handler(makeRequest(body)));
+  assert.equal(first.status,201);assert.equal(first.draft.courseId,null);assert.equal(first.draft.topicId,null);
+  assert.equal((await handler(makeRequest({...body,courseId:undefined}))).status,200);
+  assert.equal((await handler(makeRequest({...body,courseId:ID.course,topicId:ID.topic}))).status,409);
+});
+test('general video drafts still reject topics without courses, missing courses, rights violations and revoked sessions',async()=>{
+  const general={...BODY,courseId:null,topicId:null};
+  const available={allowGeneral:true,store:{async getGeneralMediaAvailability(){return true;}}};
+  for(const body of [{...general,topicId:ID.topic},{...general,rightsAttested:false},{...general,courseId:'invalid'}]){
+    const {handler,calls}=makeDependencies(available);assert.equal((await handler(makeRequest(body))).status,422);assert.equal(calls.insert,0);
+  }
+  const missing=makeDependencies({...available,store:{...available.store,async getCourse(){return null;}}});
+  assert.equal((await missing.handler(makeRequest(BODY))).status,403);assert.equal(missing.calls.insert,0);
+  let reads=0;
+  const revoked=makeDependencies({...available,auth:{async getUser(){return ++reads===1?{id:ID.student}:null;}}});
+  assert.equal((await revoked.handler(makeRequest(general))).status,401);assert.equal(revoked.calls.insert,0);
+});
 test('verified student creates a persistent-intent draft with only public metadata',async()=>{
   const {handler,calls}=makeDependencies();const response=await bodyOf(await handler(makeRequest()));
   assert.equal(response.status,201);assert.equal(response.draft.status,'draft');assert.equal(response.draft.id,ID.lesson);

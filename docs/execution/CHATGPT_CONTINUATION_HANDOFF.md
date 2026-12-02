@@ -2,6 +2,8 @@
 
 Prepared 2026-11-30. This document contains no credentials. Read the actual repository and current PR before relying on any historical checkpoint below.
 
+Latest local Q1 extension, 2026-12-02: [general creator video/Shorts](v10/GENERAL_MEDIA_2026-12-02.md) builds on local V10 checkpoint `7a5dcc0`. It removes mandatory course context across the existing hosted web creation/discovery and private authorization paths behind default-off runtime/database gates. Read its exact evidence and outstanding gates before following older “video still course-required” notes. The proposed 0035 migration is not installed on Supabase; no feature activation, push, deployment or financial action occurred. Do not mistake local regression success for real provider or native acceptance.
+
 ## What regular ChatGPT can actually do
 
 - With the relevant tools and repository access: inspect code/PRs, propose or apply changes, run available checks, and update a review branch within the founder's authorization. Tool availability must be checked, not assumed.
