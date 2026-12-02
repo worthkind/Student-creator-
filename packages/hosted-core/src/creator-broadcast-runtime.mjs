@@ -7,7 +7,7 @@ import {createBroadcastCommand,createBroadcastHandler} from './creator-broadcast
 import {processBroadcastCleanup,processBroadcastReconcile} from './creator-broadcast-cleanup.mjs';
 const unavailable=()=>Error('BROADCAST_UNAVAILABLE');
 function alias(env,names){const v=names.map(k=>env[k]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim());if(!v.length||v.some(x=>x!==v[0]))throw unavailable();return v[0];}
-export function broadcastUiEnabled(env=process.env){return env.APP_DATA_MODE==='hosted'&&env.STUDENT_CREATORS_ENVIRONMENT==='production'&&env.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED!=='true'&&env.STUDENT_CREATORS_BROADCASTS_ENABLED==='true'&&env.STUDENT_CREATORS_BROADCAST_SCHEMA_READY==='true'&&env.STUDENT_CREATORS_BROADCAST_WORKER_READY==='true'&&env.STUDENT_CREATORS_LIVEKIT_ENABLED==='true'&&env.STUDENT_CREATORS_LIVEKIT_TEST_ENABLED!=='true';}
+export function broadcastUiEnabled(env=process.env){return env.APP_DATA_MODE==='hosted'&&(env.STUDENT_CREATORS_ENVIRONMENT==='production'||env.STUDENT_CREATORS_STAGING_APPROVED==='true')&&env.STUDENT_CREATORS_BROADCASTS_ENABLED==='true'&&env.STUDENT_CREATORS_BROADCAST_SCHEMA_READY==='true'&&env.STUDENT_CREATORS_BROADCAST_WORKER_READY==='true'&&env.STUDENT_CREATORS_LIVEKIT_ENABLED==='true'&&env.STUDENT_CREATORS_LIVEKIT_TEST_ENABLED!=='true';}
 function dependencies(env,fetcher){
  const cfg=readDedicatedSupabaseRuntimeConfig(env,{server:true});if(!cfg)throw unavailable();
  const raw=alias(env,['LIVEKIT_URL','livekit_project_url']),url=raw.startsWith('https://')?'wss://'+raw.slice(8):raw;

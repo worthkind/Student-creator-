@@ -4,6 +4,8 @@
 
 ## Decisions
 
+Q1 [LiveKit runtime correction](../Q1_LIVEKIT_RUNTIME_2026-12-03.md) removes payment/deployment-label coupling from approved normal class/broadcast access and closes the signing-time class-token release window. Existing financial, provider, eligibility and permission boundaries remain. Local 799 Node, full isolated SQL/restores, web/browser and actual worker checks passed; independent review failed before findings and remains pending. Prior 8be85ec is published/CI-green, not evidence for this newer diff.
+
 Independent cumulative review found three Important block/contact regressions; [executed reproductions and corrections](../Q1_CONTACT_ISOLATION_2026-12-03.md) restore bilateral text-body isolation, broadcast participant revocation eligibility and canonical text-only follow/contact. Final-graph SQL/restore checks and 795 Node cases pass. Review follow-up, publication and exact-head CI must be evidenced separately, not inferred from object uploads or historical green checks.
 
 Q1 update: [nonfinancial social/staff runtime](../Q1_NONFINANCIAL_RUNTIME_2026-12-03.md). Scoped nonfinancial operations no longer depend on unrelated payment flags; financial/paid-learning operations retain their legacy restrictions. Approved staging supports scoped identity review without pretending to be production. Local evidence: 795 Node, 34 targeted, 17 database steps/two restores, web build and 12 creator-browser cases. Independent review and exact-head CI must be recorded separately; no quarter was accepted.

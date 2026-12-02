@@ -458,6 +458,11 @@ jobs:
           STUDENT_CREATORS_GENERAL_MEDIA_SCHEMA_READY: 'true'
           STUDENT_CREATORS_STAGING_APPROVED: 'true'
           STUDENT_CREATORS_REAL_PAYMENT_ENABLED: 'false'
+          STUDENT_CREATORS_PAYSTACK_TEST_ENABLED: 'true'
+          STUDENT_CREATORS_LIVEKIT_ENABLED: 'true'
+          STUDENT_CREATORS_BROADCASTS_ENABLED: 'true'
+          STUDENT_CREATORS_BROADCAST_SCHEMA_READY: 'true'
+          STUDENT_CREATORS_BROADCAST_WORKER_READY: 'true'
           NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -euo pipefail
@@ -471,7 +476,7 @@ jobs:
             sleep 1
           done
           curl -fsS http://localhost:3000/sign-in >/dev/null
-          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs e2e/media-source-recovery.spec.mjs e2e/media-mode.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs e2e/media-source-recovery.spec.mjs e2e/media-mode.spec.mjs e2e/livekit-availability.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04
