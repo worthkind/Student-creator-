@@ -1,3 +1,5 @@
+/home/noirxvii/.bashrc: line 45: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
+/home/noirxvii/.bash_profile: line 10: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createIdentityEvidenceHandler,createPrivateIdentityProvider,buildIdentityEvidenceRoute,sha256,IDENTITY_MAX_BYTES} from '../src/private-identity-api.mjs';
@@ -35,8 +37,8 @@ test('same reserved upload retries safely; different file cannot overwrite',asyn
  const conflict=fixture({reservation:{conflict:true}});assert.equal((await conflict.handler(req(),{requestId})).status,409);
  assert.equal(conflict.calls.length,1);
 });
-test('upload revalidates the current session before reservation and immutable storage writes',async()=>{
- for(const [revokedAt,expectedCalls] of [[2,[]],[3,['reserve']]]){
+test('upload revalidates the current session before reservation, storage writes and finalization',async()=>{
+ for(const [revokedAt,expectedCalls] of [[2,[]],[3,['reserve']],[4,['reserve','write']]]){
   let authChecks=0;const calls=[];
   const handler=createIdentityEvidenceHandler({
    auth:{getUser:async()=>++authChecks===revokedAt?null:{id:owner}},

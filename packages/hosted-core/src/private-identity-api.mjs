@@ -1,3 +1,5 @@
+/home/noirxvii/.bashrc: line 45: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
+/home/noirxvii/.bash_profile: line 10: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
 import {createHash} from 'node:crypto';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
@@ -78,6 +80,8 @@ export function createIdentityEvidenceHandler({auth,store,storage}={}){
     const current=await auth.getUser(token);
     if(current?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
     await storage.writeImmutable(key,mime,bytes,digest);
+    const uploadedSession=await auth.getUser(token);
+    if(uploadedSession?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
     if(await store.markUploaded({owner:user.id,requestId,uploadId:reserved.id,digest})!==true)throw unavailable();
    }else if(!['quarantined','clean','malicious','inconclusive'].includes(reserved.state))throw unavailable();
    // Do not expose path, scan details, or reviewer decision; no automatic approval.
