@@ -35,10 +35,22 @@ const env={APP_DATA_MODE:'hosted',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDE
  MUX_WEBHOOK_SIGNING_SECRET:secret};
 test('route requires explicit dedicated staging gates and independently named signing secret',async()=>{
  let calls=0;for(const e of [{},{...env,STUDENT_CREATORS_MUX_WEBHOOK_ENABLED:'false'},{...env,supabase_url:'https://other.supabase.co'},
- {...env,MUX_WEBHOOK_SIGNING_SECRET:undefined},{...env,STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'}]){
+ {...env,MUX_WEBHOOK_SIGNING_SECRET:undefined}]){
   const h=buildMuxWebhookRoute({getEnv:()=>e,fetcher:async()=>{calls++;}});
   assert.equal((await h(request())).status,503);
  }assert.equal(calls,0);
+});
+
+test('Mux inbox remains signature-gated independently of payment mode switches',async()=>{
+ for(const realPayments of ['false','true']){
+  const runtime={...env,STUDENT_CREATORS_REAL_PAYMENT_ENABLED:realPayments,STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'},calls=[];
+  const handler=buildMuxWebhookRoute({getEnv:()=>runtime,fetcher:async(input,options)=>{calls.push({input,options});return Response.json('accepted');}});
+  const signature=sign(raw,Math.floor(Date.now()/1000));
+  assert.equal((await handler(request(raw,signature))).status,200);
+  assert.equal((await handler(request(raw+' ',signature))).status,400);
+  assert.equal(calls.length,1);assert.equal(calls[0].input.href,env.supabase_url+'/rest/v1/rpc/record_verified_mux_delivery');
+  assert.equal(calls[0].options.headers.apikey,env.supabase_secret_key);assert.equal(calls[0].options.body.includes('private.example'),false);
+ }
 });
 test('real REST boundary uses only server credentials and exact RPC with verified body',async()=>{
  const now=Math.floor(Date.now()/1000);let seen;

@@ -3,8 +3,8 @@ import {readLivePaymentConfiguration} from './live-payment-preflight.mjs';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {createPayoutBankProvider} from './payout-bank-provider.mjs';
 import {sealPayoutBank,openPayoutBank} from './payout-bank-crypto.mjs';
-import {supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 
 const fault=(status,code)=>Object.assign(Error(code),{status,code});
 const unavailable=()=>fault(503,'PAYOUT_BANK_UNAVAILABLE');

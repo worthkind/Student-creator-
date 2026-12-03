@@ -1,14 +1,14 @@
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
-import {createClassTokenIssuer} from '../../local-core/src/livekit-class-tokens.mjs';
-import {createLiveKitRoomService} from '../../local-core/src/livekit-room-service.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {createClassTokenIssuer} from '../../livekit-provider/src/livekit-class-tokens.mjs';
+import {createLiveKitRoomService} from '../../livekit-provider/src/livekit-room-service.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const json=(status,data)=>Response.json(data,{status,headers:{'cache-control':'private, no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'}});
 const unavailable=()=>new Error('Hosted LiveKit unavailable');
 function alias(env,names){const vals=names.map(n=>env[n]).filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim());if(vals.some(v=>v!==vals[0]))throw unavailable();return vals[0];}
 export function createHostedLearningRuntime({env=process.env,fetcher=fetch}={}){
- if(env.STUDENT_CREATORS_ENVIRONMENT!=='production'||env.STUDENT_CREATORS_LIVEKIT_ENABLED!=='true'||env.STUDENT_CREATORS_LIVEKIT_TEST_ENABLED==='true'||env.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true')throw unavailable();
+ if(env.STUDENT_CREATORS_LIVEKIT_ENABLED!=='true'||env.STUDENT_CREATORS_LIVEKIT_TEST_ENABLED==='true')throw unavailable();
  const cfg=readDedicatedSupabaseRuntimeConfig(env,{server:true});if(!cfg)throw unavailable();
  const origin=env.STUDENT_CREATORS_LIVEKIT_ORIGIN;const parsed=new URL(origin);if(parsed.protocol!=='https:'||parsed.origin!==origin||parsed.username||parsed.password)throw unavailable();
  const raw=alias(env,['LIVEKIT_URL','livekit_project_url']);const url=raw?.startsWith('https://')?'wss://'+raw.slice(8):raw;
@@ -43,6 +43,9 @@ export function createHostedClassTokenHandler({auth,loadGrant,markReady,issuer,r
    const current=await loadGrant(user.id,classId);
    if(!validGrant(current,user.id,classId,clock)||current.ready!==true||current.role!==grant.role||current.capacity!==grant.capacity)return json(403,{error:'CLASS_ACCESS_FORBIDDEN'});
    const result=await issuer.issue(current);
+   const finalGrant=await loadGrant(user.id,classId);
+   if(!validGrant(finalGrant,user.id,classId,clock)||finalGrant.ready!==true||finalGrant.role!==current.role||finalGrant.capacity!==current.capacity||Date.parse(finalGrant.endsAt)!==Date.parse(current.endsAt))return json(403,{error:'CLASS_ACCESS_FORBIDDEN'});
+   if((await auth.getUser(token))?.id!==user.id)return json(401,{error:'AUTH_REQUIRED'});
    return json(200,{classId,role:current.role,url:result.url,token:result.token,expiresAt:result.expiresAt});
   }catch{return json(503,{error:'LIVEKIT_UNAVAILABLE'});}
  };

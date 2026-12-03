@@ -1,3 +1,5 @@
+import {freshScannerVersion} from './scanner-fixture.mjs';
+const scannerVersion=freshScannerVersion();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -5,13 +7,28 @@ import {processLiveMediaSource,readExactMediaBytes,createMediaSourceHandler} fro
 import {buildMuxVideoRoute} from '../src/mux-video-api.mjs';
 const creatorId='11111111-1111-4111-8111-111111111111',contentId='22222222-2222-4222-8222-222222222222',id='33333333-3333-4333-8333-333333333333',leaseId='44444444-4444-4444-8444-444444444444',reservationId='55555555-5555-4555-8555-555555555555';
 const bytes=Buffer.from('0000ftyp0000'),digest=createHash('sha256').update(bytes).digest('hex'),objectKey='private/media/'+creatorId+'/'+contentId+'/'+id+'.mp4';
+test('stale or unknown signatures cannot claim media or dispatch a provider request',async()=>{
+ for(const version of ['ClamAV 1.4.3','ClamAV 1.4.3/1/Sat Jan  1 00:00:00 2000']){
+  let claims=0;
+  await assert.rejects(processLiveMediaSource({scanner:{version:async()=>version},store:{claim:async()=>{claims++;return null;}}}),/SCANNER_SIGNATURES_UNAVAILABLE/);
+  assert.equal(claims,0);
+ }
+});
 const job={id,creatorId,contentId,leaseId,mime:'video/mp4',bytes:bytes.length,digest,objectKey};
 function fixture({verdict='clean',data=bytes,putStatus=200}={}){
  const events=[];
  const store={claim:async()=>job,begin:async()=>{events.push('begin');return {reservationId};},finish:async()=>{events.push('finish');return true;},fail:async x=>{events.push(x.verdict);return true;}};
- return {events,store,storage:{read:async()=>data},scanner:{version:async()=>'ClamAV fixture',scan:async b=>{assert.deepEqual(b,bytes);events.push('scan');return verdict;}},mux:{testAsset:false,create:async()=>{events.push('create');return {id:'fixture_upload',test:false,status:'waiting',url:'https://storage.googleapis.com/fixture?sig=x',new_asset_settings:{passthrough:reservationId,playback_policies:['signed'],test:false}};}},muxStore:{apply:async()=>({id:reservationId,state:'waiting'})},fetcher:async(u,o)=>{events.push('put');assert.equal(o.method,'PUT');assert.deepEqual(o.body,bytes);return new Response(null,{status:putStatus});}};
+ return {events,store,storage:{read:async()=>data},scanner:{version:async()=>scannerVersion,scan:async b=>{assert.deepEqual(b,bytes);events.push('scan');return verdict;}},mux:{testAsset:false,create:async()=>{events.push('create');return {id:'fixture_upload',test:false,status:'waiting',url:'https://storage.googleapis.com/fixture?sig=x',new_asset_settings:{passthrough:reservationId,playback_policies:['signed'],test:false}};}},muxStore:{apply:async()=>({id:reservationId,state:'waiting'})},fetcher:async(u,o)=>{events.push('put');assert.equal(o.method,'PUT');assert.deepEqual(o.body,bytes);return new Response(null,{status:putStatus});}};
 }
 test('only scanned exact bytes reach the signed provider upload',async()=>{const f=fixture();assert.deepEqual(await processLiveMediaSource(f),{state:'processed'});assert.deepEqual(f.events,['scan','begin','create','put','finish']);});
+test('a clean scan cannot dispatch after signatures become stale or reload to a different version',async()=>{
+ for(const next of ['ClamAV 1.4.3/1/Sat Jan  1 00:00:00 2000',scannerVersion.replace('/28000/','/28001/')]){
+  const dependencies=fixture();let reads=0;
+  dependencies.scanner.version=async()=>++reads===1?scannerVersion:next;
+  assert.deepEqual(await processLiveMediaSource(dependencies),{state:'retry'});
+  assert.deepEqual(dependencies.events,['scan','inconclusive']);
+ }
+});
 test('tamper, malware and uncertain scanner results never dispatch',async()=>{for(const [opts,events] of [[{data:Buffer.from('0000ftyp1111')},['review']],[{verdict:'malicious'},['scan','malicious']],[{verdict:'inconclusive'},['scan','inconclusive']]]){const f=fixture(opts);await processLiveMediaSource(f);assert.deepEqual(f.events,events);}});
 test('uncertain PUT is held for review, not marked dispatched',async()=>{const f=fixture({putStatus:503});assert.deepEqual(await processLiveMediaSource(f),{state:'review'});assert.deepEqual(f.events,['scan','begin','create','put','review']);});
 test('bounded media reader rejects both truncated and extra data',async()=>{assert.deepEqual(await readExactMediaBytes(new Response(bytes),12),bytes);await assert.rejects(readExactMediaBytes(new Response(bytes.subarray(0,11)),12));await assert.rejects(readExactMediaBytes(new Response(Buffer.concat([bytes,bytes])),12));});

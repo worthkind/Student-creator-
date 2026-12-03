@@ -1,4 +1,4 @@
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {readLivePaymentConfiguration} from './live-payment-preflight.mjs';
 
 const failure=()=>Object.assign(new Error('PAYOUT_BANK_PROVIDER_UNAVAILABLE'),{code:'PAYOUT_BANK_PROVIDER_UNAVAILABLE'});

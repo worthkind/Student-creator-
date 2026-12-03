@@ -18,4 +18,4 @@ jobs:
           test "$(docker image inspect --format '{{.Architecture}}' student-creators-worker:arm-ci)" = arm64
       - name: Verify scanner, worker and health guard on ARM64
         run: |
-          docker run --rm --entrypoint /bin/bash student-creators-worker:arm-ci -c 'test "$(id -u)" != 0 && test "$(node -p process.arch)" = arm64 && bash -n infra/worker/entrypoint.sh && node --check scripts/run-hosted-workers.mjs && bash scripts/test-clamd-engine.sh && node --test packages/hosted-core/test/worker-heartbeat.test.mjs && test -w /run/student-creators && ! node scripts/check-worker-health.mjs'
+          docker run --rm --entrypoint /bin/bash student-creators-worker:arm-ci -c 'test "$(id -u)" != 0 && test "$(node -p process.arch)" = arm64 && bash -n infra/worker/entrypoint.sh && node --check scripts/run-hosted-workers.mjs && bash scripts/test-clamd-engine.sh && node --test packages/hosted-core/test/worker-heartbeat.test.mjs packages/hosted-core/test/scanner-readiness.test.mjs packages/hosted-core/test/worker-readiness.test.mjs && test -w /run/student-creators && ! node scripts/check-worker-health.mjs'

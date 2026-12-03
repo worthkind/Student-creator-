@@ -1,0 +1,45 @@
+# Q1 scanner freshness and operational readiness
+
+Source base: `fed7e00ea13d529b3a6b71dd385fbf42ee443f06`. Package revision: the commit containing this document. Roles: implementer, security reviewer of local invariants, regression QA and operations/handoff. Independent whole-branch review is separate and is not implied by these roles or test results.
+
+## Confirmed gap and ruling
+
+Both identity and creator-media workers previously accepted any printable ClamAV version string before claiming work. The updater was supervised, but a running updater/daemon did not prove that the daemon had current loaded signatures. A custom-signature-only engine could previously pass this admission check. Heartbeat-only readiness could report healthy while official signatures were stale.
+
+Ruling: require valid loaded database metadata at queue admission and recheck after a clean scan, before accepting the result/dispatch. Use a conservative 48-hour maximum age; reject future/impossible/missing metadata. This is an explicit project operational default, not a founder commercial/eligibility policy or an asserted vendor requirement. Cost: stale metadata or a reload during a scan can hold/retry an otherwise benign upload. It is safer than silently recording clean evidence under unknown/stale signatures. Real provider/host acceptance remains required.
+
+The parser implements the documented protocol independently; no external implementation code or new dependency was imported. ClamAV documents `VERSION` as program/database metadata; its daemon source confirms the loaded engine database version/time is returned and the no-database fallback omits those fields. See [official protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html) and [daemon VERSION source](https://github.com/Cisco-Talos/clamav/blob/main/clamd/session.c). Because the timestamp has no timezone field, container/standalone scan runtime requires UTC and C locale; the image and entrypoint set both, and enabled worker factories reject ambiguity.
+
+## Implementation and compatibility
+
+- `scanner-readiness.mjs` validates bounded metadata, calendar/weekday consistency, database version bounds and current loaded signature age. No unknown metadata is interpreted as fresh. No production bypass flag was added.
+- `processNextIdentityScan` and `processLiveMediaSource` check before claiming a durable lease, including idle queues. An unchanged, still-fresh version is required after a clean scan. Failure stays inconclusive/quarantined; Mux creation is not attempted. Malware/unknown outcomes never grant access. Existing digest/object binding, scan result leases, independent review and uncertain-provider handling remain unchanged.
+- `worker-readiness.mjs` probes the real local Unix socket in at most 1.5 seconds when scanning is enabled and a live heartbeat exists. Output contains only worker/scanner state and bounded numeric age, not raw replies, object IDs, paths or credentials. Existing non-scanning health output stays compatible. Default CLI exit is liveness; `--ready` provides a separate readiness exit code. No restart loop or automatic retry of uncertain financial work was introduced.
+- Heartbeat timeout remains 480 seconds. The explicitly summed media admission, download, scan, freshness recheck, provider/DB completion, failure and backoff model is 435 seconds. An initial hypothesis that the existing threshold needed widening was disproved by the baseline reproduction; no threshold change was retained.
+- Real-engine smoke tests still use a harmless synthetic marker and no provider credentials. They now assert that this unversioned custom-only database cannot claim production work instead of treating it as proof of official signature freshness. Fresh protocol/version and worker integration are exercised by explicit synthetic socket fixtures; no product activity is fabricated.
+- Both existing worker image CI jobs include the new readiness regressions. No GitHub run was started. The Docker build now uses noninteractive package installation while preserving existing conffile choices: an actual clean build failed on a PAM conffile stdin prompt, and the reviewed fix makes that deterministic without ignoring package errors.
+
+## Fresh local evidence
+
+Logs: parent workspace `outputs/v10-validation-2026-12-02/`.
+
+| Evidence | Result and boundary |
+| --- | --- |
+| `npm test` (`scanner-freshness-unit.log`) | 775 passed, zero failed. Includes stale/unversioned no-claim denials for both queues, metadata/time bounds, changed-during-scan denials, locale preflight, real Unix socket CLI liveness/readiness separation and existing regressions. |
+| Targeted scanner/worker cases | Initial freshness/readiness tests failed before implementation. Targeted green logs and full suite cover the final behavior. Heartbeat budget coverage passed on the baseline too; do not present it as a reproduced defect. |
+| Hosted-mode web production build (`scanner-freshness-web-build.log`) | Passed; browser credential boundary inspected 512 artifacts. No UI redesign or new browser journey was introduced in this package; the previous fed7e00 browser evidence is historical rather than a newly rerun browser suite. |
+| Real ClamAV in an existing local image (`scanner-real-engine.log`) | Network-disabled, non-root, read-only container: real clean/match protocol checks and no-claim denials passed. This uses synthetic signatures, not fresh official databases. |
+| New worker image (`scanner-worker-image-build-fixed.log`, `scanner-worker-image-validation.log`) | Rebuilt actual Dockerfile; image `sha256:979358f69f62787a3a46d5871b5acb07e98765d2d72cae6adeeb3f97d578af1e`, amd64, user `node`. Network-disabled, read-only, 512 MiB/one-CPU synthetic test run passed real ClamAV smoke, 11 embedded readiness/heartbeat tests, UTC/C preflight, shell/Node syntax and expected missing-heartbeat denial. It is a local source candidate, not an ARM64 cloud deployment or exact-head CI result. |
+| Isolated SQL/restore and browser history | No SQL or application UI source changed in this package. fed7e00's 17-step SQL/two-restore and 14-browser-case records remain historical evidence; do not relabel them as newly executed on this revision. |
+
+The first image build failure is retained in `scanner-worker-image-build.log`; the first post-policy engine integration denial is in `scanner-real-engine-red.log`. They are failures with specific fixes/updated expectations, not successful current validation. Source/code credentials were not included in Docker context: local build input was restricted to package.json, packages, scripts and infra/worker with private env/dependency/build directories excluded. No image was pushed.
+
+## External state and remaining acceptance
+
+A read-only Supabase `get_project` attempt for existing project `jnkqmlbkkvccnxrgkpno` using the connected account named Primary returned permission denied. That does not prove the project is down or its application credentials invalid. Current hosted schema reconciliation could not be refreshed with that connection; the founder was asked to identify/reconnect the owning account for metadata-only reads. No alternative project was created, no secret was requested and no hosted SQL/migration was executed.
+
+After the founder reported reconnection, a fresh project-details request still returned permission denied. The currently exposed connector's read-only project listing succeeded but returned only the unrelated Hotel project, not `jnkqmlbkkvccnxrgkpno`. The available tool schema no longer exposes a named-connection selector, so this result cannot identify which named connection or owner email is being used. No Hotel database query was issued. The next hosted action requires selecting/reconnecting an account with access to the existing Student Creators project, not substituting the visible project or requesting secrets.
+
+Independent whole-branch reviewer Kant (`01a236bd-1cb1-7be1-97f3-bd2606b19aad`) terminated with a usage-limit error without findings. Review is not running and no independent approval exists for this candidate. Q1 remains in progress and no percentage milestone was accepted. Suitable existing worker capacity, actual official signature startup/reload under load, redacted alert delivery, hosted identity/media/Mux evidence, approved schema reconciliation/activation, exact-head CI and authorized restore/device/provider acceptance remain external gates. The 1 GiB VM is not accepted by this local test. No paid host, new database, enrollment, deployment, main merge, real charge/refund/payout or live financial activation occurred.
+
+Forward repair: keep affected queues paused through their existing approved worker flags while correcting updater, clock or configuration; preserve quarantined data, leases and uncertain-provider receipts. Do not waive signature freshness to drain a queue. Restoring older admission behavior would reintroduce the confirmed gap and needs security review. No migration rollback is required because this package adds no database migration.

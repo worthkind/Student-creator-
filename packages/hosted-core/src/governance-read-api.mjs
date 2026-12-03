@@ -9,9 +9,9 @@
  * This remains unusable until the founder enables the staging governance gate,
  * provisions a real active staff Auth account and approves an actual deployment.
  */
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const GOVERNANCE_ROLES=Object.freeze({"governance_owner":["staff.assign","dashboard.read","audit.read","verification.review","content.moderate","community.moderate","copyright.review","privacy.review","finance.review","incident.read","incident.write","retention.propose","retention.review"],"verification_reviewer":["dashboard.read","verification.review"],"content_moderator":["dashboard.read","content.moderate","community.moderate","copyright.review"],"privacy_reviewer":["dashboard.read","privacy.review","retention.propose"],"finance_reviewer":["dashboard.read","finance.review"],"incident_responder":["dashboard.read","incident.read","incident.write"],"auditor":["dashboard.read","audit.read","incident.read"]});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BEARER=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
@@ -159,10 +159,17 @@ export function createHostedGovernanceHandler({getEnv=()=>process.env,fetcher=fe
     return denied(404,'NOT_FOUND');
   try {
    const env=getEnv();
-   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true')
+   const readOnlyValue=env?.STUDENT_CREATORS_GOVERNANCE_READ_ONLY;
+   const readOnly=readOnlyValue==='true';
+   const invalidReadOnly=readOnlyValue!==undefined&&readOnlyValue!==''&&
+    readOnlyValue!=='true'&&readOnlyValue!=='false';
+   if(env?.STUDENT_CREATORS_GOVERNANCE_ENABLED!=='true'||
+      invalidReadOnly||(readOnly&&env?.STUDENT_CREATORS_STAGING_APPROVED!=='true'))
      return denied(503,'GOVERNANCE_DISABLED');
    const config=readDedicatedSupabaseRuntimeConfig(env,{server:true});
    if(!config)return denied(503,'GOVERNANCE_DISABLED');
+   if(readOnly&&verb==='POST')return denied(503,'GOVERNANCE_READ_ONLY');
+   if(command&&(command.scope==='finance.review'||path.startsWith('learning/'))&&(env?.STUDENT_CREATORS_ENVIRONMENT!=='production'||env?.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true'))return denied(503,'GOVERNANCE_DISABLED');
    const match=BEARER.exec(request.headers.get('authorization')??'');
    if(!match||match[1].length>8192)return denied(401,'AUTH_REQUIRED');
    const auth=createCurrentSupabaseAuth({url:config.url,publicKey:config.publishableKey,serverKey:config.serverKey,requireStudent:false,fetcher});
@@ -232,7 +239,7 @@ export function createHostedGovernanceHandler({getEnv=()=>process.env,fetcher=fe
      if(!result||typeof result!=='object'||Array.isArray(result))throw fault(503,'GOVERNANCE_PROVIDER_ERROR');
      return respond(['week7_open_incident','week7_propose_retention'].includes(command.name)?201:200,{result});
    }
-   if(path==='permissions')return respond(200,{capabilities});
+   if(path==='permissions')return respond(200,readOnly?{capabilities,readOnly:true}:{capabilities});
    const configs={
      incidents:{table:'governance_incidents',select:'id,category,severity,summary,state,created_at,updated_at',
        fields:[['id'],['category'],['severity'],['summary'],['state'],['created_at','createdAt'],['updated_at','updatedAt']]},

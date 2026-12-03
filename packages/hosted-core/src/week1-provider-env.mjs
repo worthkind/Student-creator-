@@ -15,6 +15,7 @@ const bindings=Object.freeze({
   supabaseJwksUrl:['SUPABASE_JWKS_URL','supabase_jwks_url'],
   livekitUrl:['LIVEKIT_URL','livekit_project_url'],
   livekitApiKey:['LIVEKIT_API_KEY','livekit_apikey'],
+  livekitApiSecret:['LIVEKIT_API_SECRET','livekit_api_secret'],
   livekitProjectId:['LIVEKIT_PROJECT_ID','livekit_project_id'],
   livekitSip:['LIVEKIT_SIP','livekit_sip'],
   resendApiKey:['RESEND_API_KEY','resend_api'],
@@ -25,6 +26,10 @@ const bindings=Object.freeze({
   muxSigningKeyCandidate:['MUX_SIGNING_KEY','mux_signing_key'],
   muxSigningSecretCandidate:['MUX_SIGNING_SECRET_KEY','mux_signing_secret_key','mux_sigining_secret_key'],
   muxTokenId:['MUX_TOKEN_ID','mux_token_id'],
+  muxTokenSecret:['MUX_TOKEN_SECRET','mux_token_secret'],
+  muxPlaybackSigningKeyId:['MUX_PLAYBACK_SIGNING_KEY_ID','mux_playback_signing_key_id'],
+  muxPlaybackPrivateKeyBase64:['MUX_PLAYBACK_PRIVATE_KEY_BASE64','mux_playback_private_key_base64'],
+  muxWebhookSigningSecret:['MUX_WEBHOOK_SIGNING_SECRET'],
   muxApi:['MUX_API','mux_api'],
   muxEnvironmentKey:['MUX_ENV_KEY','mux_env_key'],
   muxEnvironmentId:['MUX_ENV_ID','mux_env_id'],
@@ -92,6 +97,7 @@ export function resolveWeek1ProviderEnvironment(env={}){
  const livekitUrl=read(env,'livekitUrl');
  if(livekitUrl&&!matchLivekitUrl(livekitUrl))throw fail('LIVEKIT_WSS_URL_REQUIRED');
  const livekitApiKey=read(env,'livekitApiKey');
+ const livekitApiSecret=read(env,'livekitApiSecret');
  const resendApiKey=read(env,'resendApiKey');
  const livekitProjectId=read(env,'livekitProjectId');
  const livekitSip=read(env,'livekitSip');
@@ -109,6 +115,10 @@ export function resolveWeek1ProviderEnvironment(env={}){
   signingKeyCandidate:read(env,'muxSigningKeyCandidate'),
   signingSecretCandidate:read(env,'muxSigningSecretCandidate'),
   tokenId:read(env,'muxTokenId'),
+  tokenSecretConfigured:Boolean(read(env,'muxTokenSecret')),
+  playbackSigningKeyIdConfigured:Boolean(read(env,'muxPlaybackSigningKeyId')),
+  playbackPrivateKeyConfigured:Boolean(read(env,'muxPlaybackPrivateKeyBase64')),
+  webhookSigningSecretConfigured:Boolean(read(env,'muxWebhookSigningSecret')),
   api:read(env,'muxApi'),
   environmentKey:read(env,'muxEnvironmentKey'),
   environmentId:read(env,'muxEnvironmentId'),
@@ -118,12 +128,13 @@ export function resolveWeek1ProviderEnvironment(env={}){
   supabase:Object.freeze({url:supabaseUrl,publishableKey:supabasePublishableKey,
    secretKey:supabaseSecretKey,connectionStringConfigured:Boolean(connectionString),jwksUrl}),
   livekit:Object.freeze({url:livekitUrl,apiKey:livekitApiKey,
-   projectId:livekitProjectId,sip:livekitSip}),
+   apiSecretConfigured:Boolean(livekitApiSecret),projectId:livekitProjectId,sip:livekitSip}),
   resend:Object.freeze({apiKey:resendApiKey}),
   paystack:Object.freeze({testKey:paystackTestKey,publicKey:paystackPublicKey}),
   mux,
-  allowedModes:Object.freeze({registration:false,realPayments:false}),
-  muxSigningConfigured:false
+  allowedModes:Object.freeze({registration:false,realPayments:false,
+   paystackTest:env.STUDENT_CREATORS_PAYSTACK_TEST_ENABLED==='true'}),
+  muxSigningConfigured:Boolean(mux.playbackSigningKeyIdConfigured&&mux.playbackPrivateKeyConfigured)
  });
 }
 
@@ -133,11 +144,19 @@ export function inspectWeek1ProviderEnvironment(env={}){
   const result=resolveWeek1ProviderEnvironment(env);
   return Object.freeze({readyForConnectionTests:true,hostedIntegrationComplete:false,
    safeToEnrollStudents:false,realPaymentsEnabled:false,
-   providers:Object.freeze({supabase:true,livekit:Boolean(result.livekit.url&&result.livekit.apiKey),
-    resend:Boolean(result.resend.apiKey),paystackTest:Boolean(result.paystack.testKey),muxSigning:false}),
-   issues:Object.freeze(['MUX_SIGNING_MAPPING_REQUIRES_VERIFICATION','HOSTED_PROVIDER_CALLS_NOT_YET_TESTED'])});
+   providers:Object.freeze({supabase:true,livekit:Boolean(result.livekit.url&&result.livekit.apiKey&&result.livekit.apiSecretConfigured),
+    resend:Boolean(result.resend.apiKey),paystackTest:Boolean(result.paystack.testKey&&result.allowedModes.paystackTest),
+    muxApi:Boolean(result.mux.tokenId&&result.mux.tokenSecretConfigured),muxSigning:result.muxSigningConfigured,
+    muxWebhook:result.mux.webhookSigningSecretConfigured}),
+   issues:Object.freeze(['HOSTED_PROVIDER_CALLS_NOT_YET_TESTED',
+    ...(result.livekit.url&&result.livekit.apiKey&&!result.livekit.apiSecretConfigured?['LIVEKIT_API_SECRET_REQUIRED']:[]),
+    ...(result.paystack.testKey&&!result.allowedModes.paystackTest?['PAYSTACK_TEST_MODE_DISABLED']:[]),
+    ...(result.allowedModes.paystackTest&&!result.paystack.testKey?['PAYSTACK_TEST_SECRET_REQUIRED']:[]),
+    ...(result.mux.tokenId&&!result.mux.tokenSecretConfigured?['MUX_TOKEN_SECRET_REQUIRED']:[]),
+    ...(!result.muxSigningConfigured?['MUX_PLAYBACK_SIGNING_PAIR_REQUIRED']:[]),
+    ...(!result.mux.webhookSigningSecretConfigured?['MUX_WEBHOOK_SIGNING_SECRET_REQUIRED']:[])])});
  }catch(e){return Object.freeze({readyForConnectionTests:false,hostedIntegrationComplete:false,
    safeToEnrollStudents:false,realPaymentsEnabled:false,
-   providers:Object.freeze({supabase:false,livekit:false,resend:false,paystackTest:false,muxSigning:false}),
+   providers:Object.freeze({supabase:false,livekit:false,resend:false,paystackTest:false,muxApi:false,muxSigning:false,muxWebhook:false}),
    issues:Object.freeze([e.code||'HOSTED_CONFIG_INVALID'])});}
 }

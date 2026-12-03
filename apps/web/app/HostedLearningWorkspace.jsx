@@ -67,7 +67,7 @@ export function HostedEarnings(){
 }
 const SDK='https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js';
 let sdkPromise;
-function loadVerifiedSdk(integrity){
+export function loadVerifiedSdk(integrity){
  if(!/^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/.test(integrity||''))return Promise.reject(Error('LIVEKIT_SDK_UNAVAILABLE'));
  if(!sdkPromise)sdkPromise=new Promise((resolve,reject)=>{
   const script=document.createElement('script');script.src=SDK;script.integrity=integrity;script.crossOrigin='anonymous';script.referrerPolicy='no-referrer';script.async=true;

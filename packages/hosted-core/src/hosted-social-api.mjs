@@ -4,11 +4,20 @@
  * session and current-student checks. This factory is not a deployed route.
  */
 import {verifyCurrentStudentBearer} from './supabase-student-auth.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const fault=(code,status)=>Object.assign(Error(code),{code,status});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id=v=>{if(typeof v!=='string'||!uuid.test(v))throw fault('INVALID_ID',422);return v;};
 const optionalId=v=>v==null?null:id(v);
+function postCursorTimestamp(value){
+ if(value==null)return null;
+ const match=typeof value==='string'&&/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+ if(!match||Number(match[1].slice(0,4))<1||Number(match[2])>23||Number(match[3])>59||Number(match[4])>59||
+  (match[5]!=='Z'&&(Number(match[6])>14||Number(match[7])>59||Number(match[6])===14&&Number(match[7])!==0)))throw fault('INVALID_INPUT',422);
+ const day=new Date(match[1]+'T00:00:00Z');
+ if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==match[1]||!Number.isFinite(Date.parse(value)))throw fault('INVALID_INPUT',422);
+ return value;
+}
 const integer=(v,max,def)=>{if(v==null)return def;if(!Number.isInteger(v)||v<1||v>max)throw fault('INVALID_LIMIT',422);return v;};
 const string=(v,min,max)=>{if(typeof v!=='string'||v.trim().length<min||v.trim().length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v))throw fault('INVALID_INPUT',422);return v.trim();};
 // Require an explicit timezone and an actual calendar date; do not allow
@@ -31,7 +40,8 @@ const select=(name,fields,filters={})=>({path:name+'?'+new URLSearchParams({sele
 const readIds=v=>{if(!Array.isArray(v)||v.length<1||v.length>100||new Set(v).size!==v.length)throw fault('INVALID_INPUT',422);return v.map(id);};
 const accountOperations=new Set(['myPayouts','cancelPayout','myCopyrightCases','copyrightClaim','copyrightAppeal','myCreatorFinance','institutionAppeals','submitInstitutionAppeal','privacyRequests','submitPrivacyRequest','myWatchExport']);
 const adminOperations=new Set(['setCommunityModerator','reportQueue','reviewReport']);
-const rateMessages=new Set(['MESSAGE_RATE_LIMIT','POST_RATE_LIMIT','COMMENT_RATE_LIMIT','FOLLOW_RATE_LIMIT','REPORT_RATE_LIMIT','RESTRICTION_RATE_LIMIT','LIKE_RATE_LIMIT']);
+const scopedTextModeration=new Set(['creatorPostReportQueue','reviewCreatorPostReport','creatorPostCommentReportQueue','reviewCreatorPostCommentReport']);
+const rateMessages=new Set(['MESSAGE_RATE_LIMIT','POST_RATE_LIMIT','CREATOR_POST_RATE_LIMIT','CREATOR_POST_REPORT_RATE_LIMIT','COMMENT_RATE_LIMIT','CREATOR_POST_COMMENT_RATE_LIMIT','FOLLOW_RATE_LIMIT','REPORT_RATE_LIMIT','RESTRICTION_RATE_LIMIT','LIKE_RATE_LIMIT']);
 function mapError(status,data){
  if(status===401)return fault('AUTH_REQUIRED',401);
  if(status===403||data?.code==='42501')return fault('SOCIAL_ACCESS_DENIED',403);
@@ -39,9 +49,10 @@ function mapError(status,data){
  if(status===409||data?.code==='23505')return fault('SOCIAL_CONFLICT',409);
  if(['22023','22P02','23514'].includes(data?.code))return fault('INVALID_INPUT',422);
  if(status===429||data?.code==='P0001'&&rateMessages.has(data.message))return fault('SOCIAL_RATE_LIMIT',429);
+ if(data?.code==='P0001'&&data.message==='CREATOR_PROFILE_REQUIRED')return fault('CREATOR_PROFILE_REQUIRED',409);
  return fault('HOSTED_SOCIAL_UNAVAILABLE',503);
 }
-function operation(name,input,actor){
+function operation(name,input,actor,creatorPostsEnabled=false){
  switch(name){
  case 'saveCreatorProfile':{const b=shape(input,['handle','displayName','bio']);return rpc('save_creator_profile',{_handle:string(b.handle,3,24),_name:string(b.displayName,3,60),_bio:string(b.bio??'',0,280)});}
  case 'editDraft':{const b=shape(input,['contentId','title','description','previewText','rightsAttested']);if(b.rightsAttested!==true)throw fault('INVALID_INPUT',422);return rpc('edit_creator_draft',{_content:id(b.contentId),_title:string(b.title,3,160),_description:string(b.description,0,2500),_preview:string(b.previewText,0,800),_rights:true});}
@@ -72,7 +83,7 @@ function operation(name,input,actor){
  }
  case 'feed':case 'search':case 'creators':{
   const b=shape(input,['mode','q','institutionId','courseId','topicId','limit']);
-  return rpc('social_discover',{_mode:name==='creators'?'creators':choice(b.mode??'all',['all','following']),_q:string(b.q??'',0,80),_institution:optionalId(b.institutionId),_course:optionalId(b.courseId),_topic:optionalId(b.topicId),_limit:integer(b.limit,100,60)});
+  return rpc(creatorPostsEnabled?'social_discover_with_posts':'social_discover',{_mode:name==='creators'?'creators':choice(b.mode??'all',['all','following']),_q:string(b.q??'',0,80),_institution:optionalId(b.institutionId),_course:optionalId(b.courseId),_topic:optionalId(b.topicId),_limit:integer(b.limit,100,60)});
  }
  case 'follow':case 'unfollow':{
   const b=shape(input,['creatorId']);return rpc('social_follow_action',{_creator:id(b.creatorId),_enabled:name==='follow'});
@@ -88,7 +99,9 @@ function operation(name,input,actor){
   const b=shape(input,['peerId','before','limit']);return rpc('social_thread_page',{_peer:id(b.peerId),_before:optionalId(b.before),_limit:integer(b.limit,100,100)});
  }
  case 'send':{
-  const b=shape(input,['peerId','text']);return rpc('social_message_action',{_action:'send',_peer:id(b.peerId),_body:string(b.text,1,2000)});
+  const b=shape(input,['peerId','text','creationKey']);
+  if(b.creationKey!==undefined)return rpc('social_send_message_once',{_peer:id(b.peerId),_body:string(b.text,1,2000),_key:key(b.creationKey)});
+  return rpc('social_message_action',{_action:'send',_peer:id(b.peerId),_body:string(b.text,1,2000)});
  }
  case 'readMessages':{
   const b=shape(input,['peerId','messageIds']);return rpc('social_message_action',{_action:'read',_peer:id(b.peerId),_ids:readIds(b.messageIds)});
@@ -108,6 +121,45 @@ function operation(name,input,actor){
  }
  case 'communityPost':{
   const b=shape(input,['courseId','text','creationKey','replyTo','topicId']);return rpc('social_community_action',{_action:'post',_course:id(b.courseId),_input:{text:string(b.text,3,2000),creationKey:key(b.creationKey),replyTo:optionalId(b.replyTo),topicId:optionalId(b.topicId)}});
+ }
+ case 'creatorPosts':{
+  const b=shape(input,['beforeCreatedAt','beforeId','limit']);
+  const before=postCursorTimestamp(b.beforeCreatedAt);
+  const beforeId=optionalId(b.beforeId);
+  if((before===null)!==(beforeId===null))throw fault('INVALID_INPUT',422);
+  return rpc('social_creator_post_page',{_before_created:before,_before_id:beforeId,_limit:integer(b.limit,50,30)});
+ }
+ case 'creatorPostsByCreator':{
+  const b=shape(input,['creatorId','beforeCreatedAt','beforeId','limit']);const before=postCursorTimestamp(b.beforeCreatedAt);
+  const beforeId=optionalId(b.beforeId);if((before===null)!==(beforeId===null))throw fault('INVALID_INPUT',422);
+  return rpc('social_creator_post_author_page',{_creator:id(b.creatorId),_before_created:before,_before_id:beforeId,_limit:integer(b.limit,50,30)});
+ }
+ case 'creatorPost':{
+  const b=shape(input,['text','visibility','creationKey']);
+  return rpc('social_creator_post_action',{_action:'create',_input:{text:string(b.text,3,2000),visibility:choice(b.visibility,['public','campus']),creationKey:key(b.creationKey)}});
+ }
+ case 'creatorPostEngagement':{
+  const b=shape(input,['postId']);return rpc('social_creator_post_engagement',{_post:id(b.postId)});
+ }
+ case 'creatorPostLike':case 'creatorPostUnlike':{
+  const b=shape(input,['postId']);return rpc('social_creator_post_like_action',{_post:id(b.postId),_enabled:name==='creatorPostLike'});
+ }
+ case 'creatorPostComments':{
+  const b=shape(input,['postId','beforeCreatedAt','beforeId','limit']);const before=postCursorTimestamp(b.beforeCreatedAt);
+  const beforeId=optionalId(b.beforeId);if((before===null)!==(beforeId===null))throw fault('INVALID_INPUT',422);
+  return rpc('social_creator_post_comments_page',{_post:id(b.postId),_before_created:before,_before_id:beforeId,_limit:integer(b.limit,50,30)});
+ }
+ case 'creatorPostComment':{
+  const b=shape(input,['postId','text','creationKey']);return rpc('social_creator_post_comment_action',{_action:'create',_post:id(b.postId),_input:{text:string(b.text,3,800),creationKey:key(b.creationKey)}});
+ }
+ case 'removeCreatorPostComment':case 'reportCreatorPostComment':{
+  const b=shape(input,name==='removeCreatorPostComment'?['postId','commentId']:['postId','commentId','reason']);return rpc('social_creator_post_comment_action',{_action:name==='removeCreatorPostComment'?'remove':'report',_post:id(b.postId),_input:{commentId:id(b.commentId),...(name==='reportCreatorPostComment'?{reason:string(b.reason,10,1000)}:{})}});
+ }
+ case 'creatorPostCommentReportQueue':{const b=shape(input,['limit']);return rpc('social_creator_post_comment_report_queue',{_limit:integer(b.limit,100,100)});}
+ case 'reviewCreatorPostCommentReport':{const b=shape(input,['id','decision','reason']);return rpc('social_review_creator_post_comment_report',{_id:id(b.id),_decision:choice(b.decision,['hide','dismiss']),_reason:string(b.reason,5,1000)});}
+ case 'reportCreatorPost':{
+  const b=shape(input,['postId','reason']);
+  return rpc('social_creator_post_action',{_action:'report',_input:{postId:id(b.postId),reason:string(b.reason,10,1000)}});
  }
  case 'communityHide':case 'communityReport':{
   const b=shape(input,['courseId','postId','reason']);return rpc('social_community_action',{_action:name==='communityHide'?'hide':'report',_course:id(b.courseId),_input:{postId:id(b.postId),reason:string(b.reason,name==='communityHide'?5:10,1000)}});
@@ -190,6 +242,12 @@ function operation(name,input,actor){
  case 'reportQueue':{
   const b=shape(input,['kind','limit']);return rpc('social_report_queue',{_kind:choice(b.kind,['message','account','comment','community']),_limit:integer(b.limit,100,100)});
  }
+ case 'creatorPostReportQueue':{
+  const b=shape(input,['limit']);return rpc('social_creator_post_report_queue',{_limit:integer(b.limit,100,100)});
+ }
+ case 'reviewCreatorPostReport':{
+  const b=shape(input,['id','decision','reason']);return rpc('social_review_creator_post_report',{_id:id(b.id),_decision:choice(b.decision,['hide','dismiss']),_reason:string(b.reason,5,1000)});
+ }
  case 'reviewReport':{
   const b=shape(input,['kind','id','decision','reason']),kind=choice(b.kind,['message','account','comment','community']);
   return rpc('social_review_report',{_kind:kind,_id:id(b.id),_decision:choice(b.decision,['account','message'].includes(kind)?['review']:['hide','dismiss']),_reason:string(b.reason,5,1000)});
@@ -197,16 +255,16 @@ function operation(name,input,actor){
  default:throw fault('SOCIAL_OPERATION_NOT_FOUND',404);
  }
 }
-export function createHostedSocialClient({projectRef,publishableKey,isCurrentSession,authorizeStudent,authorizeAdmin,fetchImpl=globalThis.fetch}={}){
+export function createHostedSocialClient({projectRef,publishableKey,isCurrentSession,authorizeStudent,authorizeAdmin,creatorPostsEnabled=false,fetchImpl=globalThis.fetch}={}){
  return Object.freeze({
   async execute({accessToken,operation:name,input={}}={}){
    const staff=adminOperations.has(name);
    // The shared verifier checks identity/session and a trusted authorization predicate.
    // Staff are not required to be enrolled students: use the independent admin predicate.
    let verified;
-   try{verified=await verifyCurrentStudentBearer({accessToken,projectRef,publishableKey,isCurrentSession,authorizeStudent:staff?authorizeAdmin:accountOperations.has(name)?async()=>true:authorizeStudent,fetchImpl});}
+   try{verified=await verifyCurrentStudentBearer({accessToken,projectRef,publishableKey,isCurrentSession,authorizeStudent:staff?authorizeAdmin:accountOperations.has(name)||scopedTextModeration.has(name)?async()=>true:authorizeStudent,fetchImpl});}
    catch(e){if(staff&&e.code==='STUDENT_NOT_ELIGIBLE')throw fault('ADMIN_REQUIRED',403);throw e;}
-   const request=operation(name,input,verified.userId);
+   const request=operation(name,input,verified.userId,creatorPostsEnabled===true);
    const headers={apikey:publishableKey,Authorization:'Bearer '+accessToken,Accept:'application/json',...(request.body!==undefined?{'Content-Type':'application/json'}:{}),...(request.prefer?{Prefer:request.prefer}:{})};
    let response;
    try{response=await fetchImpl('https://'+projectRef+'.supabase.co/rest/v1/'+request.path,{method:request.method,headers,...(request.body!==undefined?{body:JSON.stringify(request.body)}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});}

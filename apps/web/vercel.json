@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/week1-identity-foundations": false,
+      "codex/q1-creator-journey": false
+    }
+  }
+}

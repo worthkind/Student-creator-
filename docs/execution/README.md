@@ -1,6 +1,12 @@
 # Main execution handbook
 
-GitHub Issues are authoritative; this handbook is an execution companion, not a second tracker. Main only, one repository, maximum two active engineering issues. Current checkpoint: 732920328390a329fb0c17ec7e191b1e87ca2185; CI 45267457299 four successful jobs. No new feature is certified by this document.
+Latest intake: [V10 archive receipt](V10_ARCHIVE_RECEIPT_2026-12-02.md), [reconciliation](V10_RECONCILIATION_2026-12-02.md), [integration ledger](v10/README.md) and [API/connection contracts](v10/API_CONTRACTS.md). The archive is located, all ten patches and 179 manifest entries verified, and the full replay tested. Local reconciliation uses one canonical post model and preserves newer engagement/security fixes. The 13/20 inventory is not accepted 65% delivery; fresh review, exact-commit CI and full provider/device acceptance remain separate gates.
+
+Current delivery: [Q1–Q4 contract](QUARTERLY_DELIVERY_AND_INTEGRATION_CONTRACT.md) and [provider connection checkpoint](PROVIDER_CONNECTION_CHECKPOINT_2026-11-29.md). These record the founder's updated quarter sequence, browser configuration authorization and actual provider setup evidence.
+
+Continuation: [regular ChatGPT handoff](CHATGPT_CONTINUATION_HANDOFF.md), [2026-11-30 validation](Q1_HANDOFF_VALIDATION_2026-11-30.md) and [creator-post integration](Q1_CREATOR_POST_INTEGRATION_2026-11-30.md). The handoff explains the product, tool limitations, current implementation, unresolved dependencies and next tasks without credentials.
+
+GitHub Issues are authoritative; this handbook is an execution companion, not a second tracker. Use the approved Q1 review branch and PR #94, not direct main changes. Historical checkpoint: 732920328390a329fb0c17ec7e191b1e87ca2185; CI 45267457299 had four successful jobs. Inspect the latest exact-head checks; this historical result does not certify new work.
 
 ## Workstream task contracts
 

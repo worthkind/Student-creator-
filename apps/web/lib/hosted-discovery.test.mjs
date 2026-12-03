@@ -5,6 +5,15 @@ const ref='jnkqmlbkkvccnxrgkpno';
 const env={APP_DATA_MODE:'hosted',STUDENT_CREATORS_STAGING_APPROVED:'true',STUDENT_CREATORS_PROJECT_REF:ref,STUDENT_CREATORS_PUBLIC_REGISTRATION:'false',STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'false',supabase_url:'https://'+ref+'.supabase.co',supabase_publishable_key:'sb_publishable_fixture_only_123'};
 const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const row=(n=1)=>({id:id(n),course_id:id(100),institution_id:id(200),title:'Math',preview_text:'Public notes',published_at:'2026-01-01T00:00:00Z',status:'published',course:{id:id(100),code:'MTH101',title:'Math',active:true,institution_id:id(200)},institution:{id:id(200),name:'Campus',active:true},creation_key:'private',review_reason:'private'});
+test('general videos and shorts appear without a synthetic course; malformed course context and text shadows do not',async()=>{
+ const general={...row(1),course_id:null,course:null,content_format:'video',title:'My travel story'};
+ const rows=[general,{...general,id:id(2),content_format:'short'},{...general,id:id(3),content_format:'text'},{...general,id:id(4),course_id:id(100)},{...general,id:id(5),course:row().course},{...row(6),course:{...row().course,institution_id:id(999)}}];
+ const disabled=await getHostedDiscovery({env,fetcher:async()=>Response.json(rows)});assert.equal(disabled.items.length,0);
+ const enabled={...env,STUDENT_CREATORS_GENERAL_MEDIA_ENABLED:'true',STUDENT_CREATORS_GENERAL_MEDIA_SCHEMA_READY:'true'};
+ const data=await getHostedDiscovery({env:enabled,fetcher:async url=>{assert.equal(url.searchParams.get('select').includes('courses!content_items_course_id_fkey!inner'),false);return Response.json(rows);}});
+ assert.deepEqual(data.items.map(item=>item.id),[id(1),id(2)]);assert.equal(data.items[0].courseId,null);assert.equal(data.items[0].courseCode,'');
+ const filtered=await getHostedDiscovery({env:enabled,filters:{courseId:id(100)},fetcher:async()=>Response.json(rows)});assert.equal(filtered.items.length,0);
+});
 test('explicit dedicated staging and public key only',()=>{
  assert.equal(discoveryConfig(env).url,env.supabase_url);
  for(const patch of [{STUDENT_CREATORS_STAGING_APPROVED:'false'},{STUDENT_CREATORS_PUBLIC_REGISTRATION:'true'},{STUDENT_CREATORS_REAL_PAYMENT_ENABLED:'true'},{supabase_url:'https://other.supabase.co'},{supabase_publishable_key:'sb_secret_fixture_only_123'},{SUPABASE_URL:'https://other.supabase.co'}])assert.throws(()=>discoveryConfig({...env,...patch}));

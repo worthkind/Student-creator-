@@ -3,8 +3,8 @@ import {readLivePaymentConfiguration} from './live-payment-preflight.mjs';
 import {createHostedCheckoutHandler,createHostedPaystackWebhook,readPaystackSigningSecrets} from './hosted-paystack-bridge.mjs';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 import {createPaystackClient} from '../../payment-core/src/paystack-client.mjs';
-import {supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 
 const unavailable=()=>new Error('LIVE_PAYMENT_UNAVAILABLE');
 export function createLivePaystackRuntime({env=process.env,fetcher=fetch}={}){

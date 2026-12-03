@@ -4,8 +4,9 @@ import {useHostedAccount} from '../HostedAccountProvider.jsx';
 const options=[
  {title:'Upload a video',detail:'Long-form original content',href:'/studio?format=video#studio-create',icon:'video'},
  {title:'Create a short',detail:'Vertical, quick content',href:'/studio?format=short#studio-create',icon:'short'},
- {title:'Photo or text post',detail:'Ideas, images and experiences',icon:'image',unavailable:true},
- {title:'Go live',detail:'Host a night class',href:'/classes',icon:'live'},
+ {title:'Write a post',detail:'Stories, ideas and original experiences',icon:'draft',unavailable:true},
+ {title:'Photo post',detail:'Images unlock after safe-upload review',icon:'image',unavailable:true},
+ {title:'Go live',detail:'Creator broadcasts are not connected yet',icon:'live',unavailable:true},
  {title:'Your drafts',detail:'Continue unfinished work',href:'/studio#studio-content',icon:'draft'},
  {title:'Creator studio',detail:'Content, analytics and earnings',href:'/studio',icon:'studio'}
 ];
@@ -14,8 +15,10 @@ export default function CreatePage(){
  const account=useHostedAccount(),eligible=account?.session.state==='signed-in'&&account.accountState?.student===true;
  const signedIn=account?.session.state==='signed-in';
  const pending=signedIn&&!account.accountState;
+ const textOptions=options.map(o=>o.title==='Write a post'&&account?.textPostsEnabled?{...o,title:'Write a text post',href:'/posts',unavailable:false}:o);
+ const visibleOptions=textOptions.map(o=>o.title==='Go live'&&account?.broadcastsEnabled?{...o,detail:'Start or join an original creator broadcast',href:'/broadcasts',unavailable:false}:o);
  return <main id="main" className="main content-create watch-section-page"><h1>Create</h1><p className="hint">Share something original.</p>{!account?<Link href="/studio">Open creator studio</Link>:<>
- <ul className="community-preview-list create-options">{options.map(o=><li key={o.title}>{o.unavailable?<div className="community-preview-item" aria-disabled="true"><span className="community-preview-symbol"><Symbol type={o.icon}/></span><span className="community-preview-copy"><strong>{o.title}</strong><small>{o.detail}</small></span><small className="hint">Not yet available</small></div>:<Link className="community-preview-item" href={eligible?o.href:signedIn?'/verification':'/sign-in'}><span className="community-preview-symbol"><Symbol type={o.icon}/></span><span className="community-preview-copy"><strong>{o.title}</strong><small>{o.detail}</small></span><span aria-hidden="true">›</span></Link>}</li>)}</ul>
+ <ul className="community-preview-list create-options">{visibleOptions.map(o=><li key={o.title}>{o.unavailable?<div className="community-preview-item" aria-disabled="true"><span className="community-preview-symbol"><Symbol type={o.icon}/></span><span className="community-preview-copy"><strong>{o.title}</strong><small>{o.detail}</small></span><small className="hint">Not yet available</small></div>:<Link className="community-preview-item" href={eligible?o.href:signedIn?'/verification':'/sign-in'}><span className="community-preview-symbol"><Symbol type={o.icon}/></span><span className="community-preview-copy"><strong>{o.title}</strong><small>{o.detail}</small></span><span aria-hidden="true">›</span></Link>}</li>)}</ul>
  {!eligible&&<section className="watch-access-note">{pending?<><h2>Checking creator access</h2><button type="button" className="quiet-button" onClick={()=>account.reloadAccount().catch(()=>{})}>Check again</button></>:<><h2>{signedIn?'Student membership required':'Sign in to start creating'}</h2><p className="hint">Creator features require verified student membership.</p><Link className="primary-link" href={signedIn?'/verification':'/sign-in'}>{signedIn?'Check student membership':'Sign in'}</Link></>}</section>}
  </>}</main>;
 }

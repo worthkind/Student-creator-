@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import {studentGroupsEnabled} from '../../../../packages/hosted-core/src/student-groups-api.mjs';
+import {campusBoardEnabled} from '../../../../packages/hosted-core/src/campus-board-api.mjs';
 import {communityTab,publicCommunityPreview,isSessionId} from '../../lib/community-discovery.mjs';
 import {NightClassPreview,MyCommunityList,CommunityRowIcon} from '../CommunityDiscovery.jsx';
 import {CommunityNightDirectory} from '../HostedLearningWorkspace.jsx';
@@ -25,6 +27,8 @@ export default async function Communities({searchParams}){
  return <main id="main" className="main community-directory content-community" data-community-tab={tab}>
   <h1>{tab==='night'?'Night classes':'Community'}</h1>
   <nav className="community-switch" aria-label="Community sections">{[['discover','Discover'],['mine','My communities'],['night','Night classes'],['assignments','Assignments']].map(([key,label])=><Link key={key} href={'/communities?tab='+key} aria-current={tab===key||(key==='discover'&&tab==='public')?'page':undefined}>{label}</Link>)}</nav>
+  {studentGroupsEnabled(process.env)&&<Link className="secondary-link" href="/communities/groups">Student groups</Link>}
+  {campusBoardEnabled(process.env)&&<Link className="secondary-link" href="/campus-board">Campus marketplace and events</Link>}
   {(tab==='discover'||tab==='public')&&<section className="community-section" aria-labelledby="public-communities">
    <div className="community-section-heading"><h2 id="public-communities">Public communities</h2>{tab==='discover'?<Link href="/communities?tab=public">View all ›</Link>:<Link href="/communities">Back to discover</Link>}</div>
    {tab==='public'&&<form className="directory-filters form-stack" action="/communities" method="GET"><input type="hidden" name="tab" value="public"/><label htmlFor="community-query">Find a community</label><input id="community-query" name="q" type="search" placeholder="Search communities" maxLength={80} defaultValue={q}/>{schools.length>0&&<><label htmlFor="community-campus">Institution</label><select id="community-campus" name="campus" defaultValue={campus}><option value="">All institutions</option>{schools.map(s=><option value={s.id} key={s.id}>{s.name}</option>)}</select></>}<button className="primary-link" type="submit">Search</button></form>}

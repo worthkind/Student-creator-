@@ -16,7 +16,7 @@ test('reads observed lowercase Vercel names only under disabled enrollment/test 
  const c=resolveWeek1ProviderEnvironment(example);
  assert.equal(c.supabase.url,example.supabase_url);
  assert.equal(c.paystack.testKey,example.paystack_secret_key);
- assert.deepEqual(c.allowedModes,{registration:false,realPayments:false});
+ assert.deepEqual(c.allowedModes,{registration:false,realPayments:false,paystackTest:false});
  const report=inspectWeek1ProviderEnvironment(example);
  assert.equal(report.readyForConnectionTests,true);
  assert.equal(report.hostedIntegrationComplete,false);
@@ -125,4 +125,49 @@ test('rejects unsafe Supabase JWKS host or path and live Paystack public keys',(
  }
  assert.throws(()=>resolveWeek1ProviderEnvironment({...example,paystack_public_key:'pk_live_UnsafeExample123'}),
   {code:'PAYSTACK_TEST_PUBLIC_KEY_ONLY'});
+});
+
+
+test('LiveKit readiness requires URL, API key, and API secret without returning the secret',()=>{
+ const missing=inspectWeek1ProviderEnvironment(example);
+ assert.equal(missing.providers.livekit,false);
+ assert.ok(missing.issues.includes('LIVEKIT_API_SECRET_REQUIRED'));
+ const secret='example_livekit_secret_never_returned';
+ const configured=inspectWeek1ProviderEnvironment({...example,livekit_api_secret:secret});
+ assert.equal(configured.providers.livekit,true);
+ assert.equal(configured.issues.includes('LIVEKIT_API_SECRET_REQUIRED'),false);
+ assert.equal(JSON.stringify(configured).includes(secret),false);
+});
+
+
+test('Paystack readiness requires both test credentials and the explicit test-only enable flag',()=>{
+ const disabled=inspectWeek1ProviderEnvironment(example);
+ assert.equal(disabled.providers.paystackTest,false);
+ assert.ok(disabled.issues.includes('PAYSTACK_TEST_MODE_DISABLED'));
+ const enabled=inspectWeek1ProviderEnvironment({...example,STUDENT_CREATORS_PAYSTACK_TEST_ENABLED:'true'});
+ assert.equal(enabled.providers.paystackTest,true);
+ assert.equal(enabled.issues.includes('PAYSTACK_TEST_MODE_DISABLED'),false);
+ assert.equal(JSON.stringify(enabled).includes(example.paystack_secret_key),false);
+ assert.equal(enabled.realPaymentsEnabled,false);
+});
+
+
+test('Mux readiness keeps API, playback signing, and webhook credentials in distinct roles',()=>{
+ const candidates={...example,mux_token_id:'candidate-token-id',mux_secret_key:'candidate-secret',
+  mux_signing_key:'candidate-signing-id',mux_sigining_secret_key:'candidate-signing-secret'};
+ const incomplete=inspectWeek1ProviderEnvironment(candidates);
+ assert.equal(incomplete.providers.muxApi,false);
+ assert.equal(incomplete.providers.muxSigning,false);
+ assert.equal(incomplete.providers.muxWebhook,false);
+ assert.ok(incomplete.issues.includes('MUX_TOKEN_SECRET_REQUIRED'));
+ assert.ok(incomplete.issues.includes('MUX_PLAYBACK_SIGNING_PAIR_REQUIRED'));
+ assert.ok(incomplete.issues.includes('MUX_WEBHOOK_SIGNING_SECRET_REQUIRED'));
+ const configured=inspectWeek1ProviderEnvironment({...example,MUX_TOKEN_ID:'token-id',
+  MUX_TOKEN_SECRET:'token-secret',MUX_PLAYBACK_SIGNING_KEY_ID:'playback-id',
+  MUX_PLAYBACK_PRIVATE_KEY_BASE64:'encoded-private-key',MUX_WEBHOOK_SIGNING_SECRET:'webhook-secret'});
+ assert.equal(configured.providers.muxApi,true);
+ assert.equal(configured.providers.muxSigning,true);
+ assert.equal(configured.providers.muxWebhook,true);
+ for(const value of ['token-secret','encoded-private-key','webhook-secret'])
+  assert.equal(JSON.stringify(configured).includes(value),false);
 });

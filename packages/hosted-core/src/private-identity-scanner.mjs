@@ -1,6 +1,7 @@
 import {createConnection} from 'node:net';
 import {isAbsolute} from 'node:path';
 import {IDENTITY_MAX_BYTES,sha256} from './private-identity-api.mjs';
+import {requireFreshScannerVersion} from './scanner-readiness.mjs';
 
 const invalid=()=>new Error('Identity scanner unavailable');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,8 +51,7 @@ export function createClamdIdentityScanner({socketPath,timeoutMs=20000,maxBytes=
 
 export async function processNextIdentityScan({store,storage,scanner}){
  // Do not consume a durable retry just because no scanner is configured/up.
- const version=await scanner.version();
- if(typeof version!=='string'||!/^ClamAV [\x20-\x7e]{1,112}$/.test(version)||version.length>120)throw invalid();
+ const version=requireFreshScannerVersion(await scanner.version());
  const job=await store.claimScan();if(job===null)return {status:'idle'};
  if(!job||![job.id,job.leaseId,job.ownerId,job.requestId].every(x=>UUID.test(x??''))||
   !Object.hasOwn(ext,job.mime)||job.objectKey!=='private/'+job.ownerId+'/'+job.requestId+'/'+job.id+'.'+ext[job.mime]||
@@ -61,6 +61,7 @@ export async function processNextIdentityScan({store,storage,scanner}){
   const bytes=await storage.read(job.objectKey);
   if(!Buffer.isBuffer(bytes)||bytes.length!==job.bytes||sha256(bytes)!==job.digest)throw invalid();
   const candidate=await scanner.scan(bytes);
+  if(candidate==='clean'&&requireFreshScannerVersion(await scanner.version())!==version)throw invalid();
   if(['clean','malicious','inconclusive'].includes(candidate))verdict=candidate;
  }catch{/* provider or integrity error remains quarantined */}
  if(await store.recordScan({uploadId:job.id,leaseId:job.leaseId,digest:job.digest,verdict,scanner:version})!==true)

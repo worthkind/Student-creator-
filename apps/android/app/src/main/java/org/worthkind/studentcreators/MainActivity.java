@@ -64,6 +64,12 @@ public final class MainActivity extends Activity {
         status.setId(R.id.catalog_status);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         layout.addView(status);
+        if (BuildConfig.NATIVE_ACCOUNT_ENABLED) {
+            Button account = new Button(this);
+            account.setText("Your student account");
+            account.setOnClickListener(v -> startActivity(new android.content.Intent(this, NativeAccountActivity.class)));
+            layout.addView(account);
+        }
         retry = new Button(this);
         retry.setId(R.id.catalog_retry);
         retry.setText("Retry");

@@ -1,7 +1,7 @@
 import {requireSafePilotAuthSettings} from './supabase-auth-settings.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 import {createCurrentSupabaseAuth} from './supabase-current-auth.mjs';
 const REF='jnkqmlbkkvccnxrgkpno',COOKIE='__Secure-wk_refresh';
 const emailPattern=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;

@@ -39,7 +39,7 @@ async function readLimitedJson(request) {
  * a server-only repository. Client-supplied identity, status, and campus are ignored.
  * Idempotency is enforced by a UNIQUE constraint on (creator_id, creation_key).
  */
-export function createDraftHandler({auth, store, audit=()=>{}}) {
+export function createDraftHandler({auth, store, allowGeneral=false, audit=()=>{}}) {
   if(!auth?.getUser || !store?.getProfile || !store?.getCourse || !store?.getTopic || !store?.insertDraftOnce) throw new TypeError('Missing authenticated storage dependencies');
   return async function POST(request) {
     const correlationId=crypto.randomUUID();
@@ -53,16 +53,24 @@ export function createDraftHandler({auth, store, audit=()=>{}}) {
       const creationKey=request.headers.get('idempotency-key')||'';
       if(!KEY.test(creationKey)) return invalid('IDEMPOTENCY_KEY_REQUIRED',400);
       const body=await readLimitedJson(request);
-      if(!ID.test(body.courseId)|| (body.topicId!==undefined && body.topicId!==null && !ID.test(body.topicId))) return invalid('INVALID_COURSE',422);
+      const courseId=body.courseId??null;
+      if((courseId!==null&&!ID.test(courseId))|| (body.topicId!==undefined && body.topicId!==null && (!courseId||!ID.test(body.topicId)))) return invalid('INVALID_COURSE',422);
       const profile=await store.getProfile(user.id);
       if(!profile || !profile.verifiedAt || profile.suspended || !ID.test(profile.institutionId)) return invalid('CAMPUS_VERIFICATION_REQUIRED',403);
-      const [course, topic]=await Promise.all([store.getCourse(body.courseId),body.topicId?store.getTopic(body.topicId):Promise.resolve(null)]);
+      if(courseId===null&&(allowGeneral!==true||!store.getGeneralMediaAvailability||await store.getGeneralMediaAvailability()!==true))return invalid('GENERAL_MEDIA_UNAVAILABLE',503);
+      const [course, topic]=await Promise.all([courseId?store.getCourse(courseId):Promise.resolve(null),body.topicId?store.getTopic(body.topicId):Promise.resolve(null)]);
+      if(courseId&&!course)return invalid('WRONG_COURSE',403);
+      if(body.topicId&&!topic)return invalid('WRONG_TOPIC',422);
       const draft=prepareLessonDraft({
         actor:{id:user.id,institutionId:profile.institutionId,verifiedAt:profile.verifiedAt,suspended:profile.suspended},
-        course,topic,input:{title:body.title,description:body.description,previewText:body.previewText,rightsAttested:body.rightsAttested}
+        course,topic,allowGeneral:courseId===null&&allowGeneral,input:{title:body.title,description:body.description,previewText:body.previewText,rightsAttested:body.rightsAttested}
       });
       const normalized={creatorId:draft.creatorId,institutionId:draft.institutionId,courseId:draft.courseId,topicId:draft.topicId,title:draft.title,description:draft.description,previewText:draft.previewText,rightsAttested:true};
       const creationHash=createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+      const currentUser=await auth.getUser(token);
+      if(currentUser?.id!==user.id)return invalid('AUTH_REQUIRED',401);
+      const currentProfile=await store.getProfile(user.id);
+      if(!currentProfile?.verifiedAt||currentProfile.suspended||currentProfile.institutionId!==draft.institutionId)return invalid('CAMPUS_VERIFICATION_REQUIRED',403);
       const result=await store.insertDraftOnce({draft,creationKey,creationHash});
       if(result.conflict) return invalid('IDEMPOTENCY_KEY_CONFLICT',409);
       const item=result.item;

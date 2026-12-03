@@ -24,7 +24,7 @@ jobs:
       - name: Build dedicated worker image and verify embedded ClamAV engine
         run: |
           docker build -f infra/worker/Dockerfile -t student-creators-worker:ci .
-          docker run --rm --entrypoint /bin/bash student-creators-worker:ci -c 'test "$(id -u)" != 0 && bash -n infra/worker/entrypoint.sh && node --check scripts/run-hosted-workers.mjs && bash scripts/test-clamd-engine.sh && node --test packages/hosted-core/test/worker-heartbeat.test.mjs && test -w /run/student-creators && ! node scripts/check-worker-health.mjs'
+          docker run --rm --entrypoint /bin/bash student-creators-worker:ci -c 'test "$(id -u)" != 0 && bash -n infra/worker/entrypoint.sh && node --check scripts/run-hosted-workers.mjs && bash scripts/test-clamd-engine.sh && node --test packages/hosted-core/test/worker-heartbeat.test.mjs packages/hosted-core/test/scanner-readiness.test.mjs packages/hosted-core/test/worker-readiness.test.mjs && test -w /run/student-creators && ! node scripts/check-worker-health.mjs'
       - name: Verify source artefacts do not contain development secrets
         run: |
           if git ls-files | grep -E '(^|/)(\.env(\..*)?|.*\.pem|.*\.key)$' | grep -vE '\.env\.example$'; then
@@ -116,14 +116,25 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f db/tests/auth_email_delivery.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0016_week01_hosted_auth_lifecycle.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/hosted_auth_lifecycle.sql
+          psql -v ON_ERROR_STOP=1 -f db/production/0021_invited_identity_onboarding.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/invited_identity_onboarding.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0018_week01_session_aware_rls.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/session_aware_rls.sql
+          psql -v ON_ERROR_STOP=1 -f db/production/0022_private_identity_owner_status.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_identity_owner_status.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0015_week05_hosted_test_commerce.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/week05_test_commerce.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0016_week05_charge_inbox.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/week05_charge_inbox.sql
           psql -v ON_ERROR_STOP=1 -f db/migrations/0019_week01_paystack_hosted_bridge.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/paystack_hosted_bridge.sql
+
+      - name: Verify private storage migration and default-deny contracts in disposable PostgreSQL
+        run: |
+          psql -1 -v ON_ERROR_STOP=1 -f db/tests/private_storage_bootstrap.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0009_private_storage_buckets.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_storage_buckets_hosted.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/private_storage_write_denials_hosted.sql
 
       - name: Verify isolated production live payment schema (no provider calls)
         run: |
@@ -264,6 +275,53 @@ jobs:
           psql -1 -v ON_ERROR_STOP=1 -f db/production/0020_creator_retention_and_watch_export.sql
           psql -v ON_ERROR_STOP=1 -f db/tests/creator_retention_and_watch_export.sql
 
+      - name: Verify concurrent invited identity initialization in isolated PostgreSQL
+        run: bash tasks/W01-invited-onboarding/test-concurrent-initializers.sh
+
+      - name: Verify V10 canonical creator domains in isolated production-shaped database
+        run: |
+          export PGDATABASE=campus_ci_live
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0013_week01_private_identity_api.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/migrations/0016_week01_hosted_auth_lifecycle.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0021_invited_identity_onboarding.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0022_private_identity_owner_status.sql
+          psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-identity-review.sql
+          psql -1 -v ON_ERROR_STOP=1 -f tasks/W07-governance/hosted-manual-identity.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0023_creator_text_posts.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_text_posts.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0024_identity_request_resubmission.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/identity_request_resubmission.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0025_message_send_idempotency.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/message_send_idempotency.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0026_creator_broadcasts.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcasts.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0027_payout_dispatch_boundary.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/payout_dispatch_boundary.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0028_creator_broadcast_removals.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_removals.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0029_creator_broadcast_audience_permissions.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_audience_permissions.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0030_campus_board.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/campus_board.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0031_paid_text_commerce.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/paid_text_commerce.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0032_atomic_finance_reads.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/atomic_finance_reads.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0033_student_groups.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/student_groups.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0034_canonical_text_engagement.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/canonical_text_engagement.sql
+          psql -1 -v ON_ERROR_STOP=1 -f db/production/0035_general_creator_media.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/general_creator_media.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/live_payment_contract.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/paid_text_commerce.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/canonical_text_engagement.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_removals.sql
+          psql -v ON_ERROR_STOP=1 -f db/tests/creator_broadcast_audience_permissions.sql
+
+      - name: Verify canonical actor-wide comment quota under concurrent posts
+        run: PGDATABASE=campus_ci_live bash tasks/W04-social/test-concurrent-creator-comment-quota.sh
+
       - name: Restore disposable PostgreSQL backup into isolated database
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
@@ -372,6 +430,53 @@ jobs:
           done
           curl -fsS http://localhost:3000/api/local/health >/dev/null
           (cd apps/web && npx playwright test --config=playwright.payment.config.mjs --workers=1 --reporter=line)
+
+  browser-creator-posts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked web dependencies and Chromium
+        working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify isolated creator posts, retries and account switching
+        env:
+          APP_DATA_MODE: hosted
+          STUDENT_CREATORS_ENVIRONMENT: staging
+          STUDENT_CREATORS_MEDIA_MODE: private
+          NEXT_PUBLIC_STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_CREATOR_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_TEXT_POSTS_ENABLED: 'true'
+          STUDENT_CREATORS_TEXT_POSTS_SCHEMA_READY: 'true'
+          STUDENT_CREATORS_GENERAL_MEDIA_ENABLED: 'true'
+          STUDENT_CREATORS_GENERAL_MEDIA_SCHEMA_READY: 'true'
+          STUDENT_CREATORS_STAGING_APPROVED: 'true'
+          STUDENT_CREATORS_REAL_PAYMENT_ENABLED: 'false'
+          STUDENT_CREATORS_PAYSTACK_TEST_ENABLED: 'true'
+          STUDENT_CREATORS_LIVEKIT_ENABLED: 'true'
+          STUDENT_CREATORS_BROADCASTS_ENABLED: 'true'
+          STUDENT_CREATORS_BROADCAST_SCHEMA_READY: 'true'
+          STUDENT_CREATORS_BROADCAST_WORKER_READY: 'true'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          npm run build --prefix apps/web
+          npm run start --prefix apps/web -- -p 3000 > "$RUNNER_TEMP/creator-posts-browser.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:3000/sign-in >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat "$RUNNER_TEMP/creator-posts-browser.log"; exit 1; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3000/sign-in >/dev/null
+          (cd apps/web && npx playwright test e2e/creator-posts.spec.mjs e2e/creator-text-posts.spec.mjs e2e/general-media.spec.mjs e2e/media-source-recovery.spec.mjs e2e/media-mode.spec.mjs e2e/livekit-availability.spec.mjs --workers=1 --reporter=line --trace=retain-on-failure)
 
   browser-hosted-frontend:
     runs-on: ubuntu-24.04

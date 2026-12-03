@@ -80,7 +80,16 @@ mkdir -p "$ANDROID_AVD_HOME"
 serial=emulator-5568
 pid=""
 cleanup(){
-  if [[ -n "$pid" ]]; then "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true; kill "$pid" 2>/dev/null || true; fi
+  if [[ -n "$pid" ]]; then
+    "$adb" -s "$serial" emu kill >/dev/null 2>&1 || true
+    kill "$pid" 2>/dev/null || true
+    for attempt in {1..100}; do
+      if ! kill -0 "$pid" 2>/dev/null; then break; fi
+      sleep 0.1
+    done
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || true; fi
+    wait "$pid" 2>/dev/null || true
+  fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT

@@ -1,5 +1,31 @@
 import {test,expect} from '@playwright/test';
-const BASE='http://localhost:3000',actor='11111111-1111-4111-8111-111111111111',course='22222222-2222-4222-8222-222222222222',lesson='33333333-3333-4333-8333-333333333333',order='44444444-4444-4444-8444-444444444444';
+const BASE=process.env.PLAYWRIGHT_BASE_URL||'http://localhost:3000',actor='11111111-1111-4111-8111-111111111111',course='22222222-2222-4222-8222-222222222222',lesson='33333333-3333-4333-8333-333333333333',order='44444444-4444-4444-8444-444444444444';
+test('identity status survives page reload and never treats a clean scan as verification',async({browser})=>{
+ const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
+ const page=await context.newPage();let evidenceState='reserved';
+ try{
+  await page.route('**/api/hosted-auth/refresh',route=>route.fulfill({json:{accessToken:'one.two.three',userId:actor,expiresIn:3600}}));
+  await page.route('**/api/account/state',route=>route.fulfill({json:{userId:actor,student:false,admin:false,profile:{displayName:'Synthetic learner',institutionId:course},requests:[{id:lesson,method:'manual_id',status:'pending',expiresAt:'2030-01-01T00:00:00Z',createdAt:'2026-11-27T00:00:00Z',evidenceState}],drafts:[]}}));
+  await page.route('**/api/social/**',route=>route.fulfill({json:[]}));
+  await page.goto('/verification');
+  await expect(page.getByLabel('Verification request ID')).toBeVisible();
+  evidenceState='quarantined';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Scanning evidence',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Verification request ID')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Evidence received',exact:true})).toBeVisible();
+  await expect(page.getByText('Scanning evidence',{exact:true})).toBeVisible();
+  evidenceState='clean';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Awaiting authorized review',{exact:true})).toBeVisible();
+  await expect(page.getByText('Check the recorded status above. A received document or clean scan does not verify your account.')).toBeVisible();
+  evidenceState='malicious';
+  await page.getByRole('button',{name:'Check status',exact:true}).click();
+  await expect(page.getByText('Evidence blocked — contact support',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Submit for review',exact:true})).toHaveCount(0);
+ }finally{await context.close();}
+});
 test('isolated hosted frontend exercises community, checkout, history and responsive failure states',async({browser})=>{
  const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
  const page=await context.newPage();let joined=false,posts=[],checkoutCalls=0,saved=false,enrolled=false,commentReply=null,liked=false,followed=false;
@@ -18,7 +44,7 @@ test('isolated hosted frontend exercises community, checkout, history and respon
   if(op==='isFollowing')return r.fulfill({json:followed?[{creator_id:order}]:[]});
   if(op==='follow'||op==='unfollow'){expect(body.creatorId).toBe(order);followed=op==='follow';return r.fulfill({json:{following:followed}});}
   if(op==='comment'){commentReply=body.replyTo;return r.fulfill({json:{id:lesson,replayed:false}});}
-  if(op==='feed'){if(body.institutionId)expect(body.institutionId).toBe(course);return r.fulfill({json:[{id:lesson,creatorId:order,title:'Isolated original content',displayName:'Test creator',institutionName:'Test campus',courseCode:'MTH101',previewText:'Fixture only',priceKobo:30000,following:false}]});}
+  if(op==='feed'){if(body.institutionId)expect(body.institutionId).toBe(course);return r.fulfill({json:[{id:lesson,creatorId:order,title:'Isolated original content',displayName:'Test creator',institutionName:'Test campus',courseCode:'MTH101',previewText:'Fixture only',priceKobo:30000,following:false},{id:order,kind:'text',creatorId:order,previewText:'Disabled creator text must not appear',publishedAt:'2026-11-30T10:00:00Z'}]});}
   if(op==='bookmarks'||op==='isBookmarked')return r.fulfill({json:saved?[{content_id:lesson,created_at:'2026-11-25T10:00:00Z'}]:[]});
   if(op==='bookmark'||op==='unbookmark'){saved=op==='bookmark';return r.fulfill({json:{bookmarked:saved,replayed:false}});}
   if(op==='availableClasses')return r.fulfill({json:body.classId?sessions.filter(c=>c.id===body.classId):sessions});
@@ -41,6 +67,10 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await page.addInitScript(({actor,lesson})=>{localStorage.setItem('student-creators:resume:'+actor+':'+lesson,'65');Object.defineProperty(navigator,'share',{value:undefined,configurable:true});},{actor,lesson});
  await page.goto('/');
  await expect(page.getByRole('region',{name:'Continue watching'}).getByRole('link')).toContainText('Resume at 1:05');
+ await expect(page.getByText('Disabled creator text must not appear',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('textbox',{name:'Search visible posts',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Play Worthkind introduction',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Live',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Your campus',exact:true}).click();
  await expect(page.getByRole('button',{name:'Your campus',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.getByRole('link',{name:'Isolated original content',exact:true})).toBeVisible();
@@ -67,14 +97,14 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await page.goto('/create');
  await expect(page.getByRole('link',{name:/Upload a video/})).toHaveAttribute('href','/studio?format=video#studio-create');
  await expect(page.getByRole('link',{name:/Create a short/})).toHaveAttribute('href','/studio?format=short#studio-create');
- await expect(page.getByRole('link',{name:/Go live/})).toHaveAttribute('href','/classes');
+ await expect(page.locator('.create-options [aria-disabled=true]').filter({hasText:'Go live'})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Go live/})).toHaveCount(0);
  await page.goto('/');
  await page.getByRole('button',{name:'Search Student Creators',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Search Student Creators'})).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(page.getByRole('dialog',{name:'Search Student Creators'})).toBeHidden();
- await expect(page.getByRole('complementary',{name:'Available night class'})).toContainText(sessions[0].title);
- await page.getByRole('button',{name:'Dismiss night class announcement'}).click();
+ await expect(page.getByRole('heading',{name:sessions[0].title})).toHaveCount(0);
  await expect(page.getByRole('complementary',{name:'Available night class'})).toHaveCount(0);
  await page.reload();
  await expect(page.getByRole('complementary',{name:'Available night class'})).toHaveCount(0);
@@ -99,8 +129,11 @@ test('isolated hosted frontend exercises community, checkout, history and respon
  await expect(page.getByRole('button',{name:'Join discussion'})).toBeVisible();
  await expect(page.getByText('Original isolated question',{exact:true})).toHaveCount(0);
  await page.goto('/search?q=Python&courseId='+course);
- await expect(page.getByLabel('Search published content')).toHaveValue('Python');
+ await expect(page.getByLabel('Search published content')).toHaveCount(0);
+ await expect(page.locator('main').getByRole('searchbox')).toHaveCount(0);
+ await expect(page.getByText('Results for “Python”',{exact:true})).toBeVisible();
  await expect(page.locator('.viewer-search-page .watch-catalog')).toBeVisible();
+ await expect(page.getByText('Results for “Python”',{exact:true})).toHaveCount(1);
  await page.getByRole('navigation',{name:'Search categories'}).getByRole('link',{name:'Videos'}).click();
  await expect(page.getByRole('link',{name:'Isolated original content',exact:true})).toBeVisible();
  await page.getByRole('navigation',{name:'Search categories'}).getByRole('link',{name:'Shorts'}).click();
@@ -174,7 +207,29 @@ test('guest community overview exposes public metadata without private discussio
  }finally{await context.close();}
 });
 
-test('Create mirrors the six Brilliant entry points without falsely enabling unsupported publishing',async({browser})=>{const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});try{const page=await context.newPage();await page.route('**/api/hosted-auth/refresh',r=>r.fulfill({status:401,json:{error:'AUTH_REQUIRED'}}));await page.goto('/create');const rows=page.locator('.create-options > li');await expect(rows).toHaveCount(6);await expect(rows.nth(0)).toContainText('Upload a video');await expect(rows.nth(1)).toContainText('Create a short');await expect(rows.nth(2).locator('[aria-disabled=true]')).toContainText('Photo or text post');await expect(rows.nth(3)).toContainText('Go live');await expect(rows.nth(4)).toContainText('Your drafts');await expect(rows.nth(5)).toContainText('Creator studio');const first=await rows.nth(0).boundingBox(),second=await rows.nth(1).boundingBox(),tile=await rows.nth(0).locator('.community-preview-symbol').boundingBox();expect(first).not.toBeNull();expect(second).not.toBeNull();expect(tile).not.toBeNull();expect(Math.abs(second.y-first.y-84)).toBeLessThanOrEqual(1);expect(Math.abs(tile.width-46)).toBeLessThanOrEqual(1);expect(Math.abs(tile.height-46)).toBeLessThanOrEqual(1);await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/sign-in');}finally{await context.close();}});
+test('Create separates gated text publishing from unavailable photo and live features',async({browser})=>{
+ const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});
+ try{
+  const page=await context.newPage();let socialCalls=0;
+  await page.route('**/api/hosted-auth/refresh',route=>route.fulfill({status:401,json:{error:'AUTH_REQUIRED'}}));
+  await page.route('**/api/social/**',route=>{socialCalls++;return route.fulfill({status:503,json:{error:'HOSTED_SOCIAL_DISABLED'}});});
+  await page.goto('/create');
+  const rows=page.locator('.create-options > li');
+  await expect(rows).toHaveCount(7);
+  for(const title of ['Write a post','Photo post','Go live'])await expect(rows.filter({hasText:title}).locator('[aria-disabled=true]')).toBeVisible();
+  await expect(rows.nth(0)).toContainText('Upload a video');await expect(rows.nth(1)).toContainText('Create a short');
+  await expect(rows.nth(5)).toContainText('Your drafts');await expect(rows.nth(6)).toContainText('Creator studio');
+  const first=await rows.nth(0).boundingBox(),second=await rows.nth(1).boundingBox(),tile=await rows.nth(0).locator('.community-preview-symbol').boundingBox();
+  expect(first).not.toBeNull();expect(second).not.toBeNull();expect(tile).not.toBeNull();
+  expect(Math.abs(second.y-first.y-84)).toBeLessThanOrEqual(1);
+  expect(Math.abs(tile.width-46)).toBeLessThanOrEqual(1);expect(Math.abs(tile.height-46)).toBeLessThanOrEqual(1);
+  await expect(rows.nth(0).getByRole('link')).toHaveAttribute('href','/sign-in');
+  await page.goto('/create/post');
+  await expect(page).toHaveURL(/\/posts$/);
+  await expect(page.getByText('Text posts are not available yet.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Share post',exact:true})).toHaveCount(0);expect(socialCalls).toBe(0);
+ }finally{await context.close();}
+});
 
 test('Brilliant gallery keeps mobile navigation compact and desktop Community split into columns',async({browser})=>{
  const context=await browser.newContext({baseURL:BASE,viewport:{width:390,height:844}});

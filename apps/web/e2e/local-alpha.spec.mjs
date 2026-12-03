@@ -40,14 +40,21 @@ test('frontend revamp supports active navigation, search and compact mobile acce
  try{
   const page=await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:'Discover',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Latest from creators',exact:true})).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Notes',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Assignments',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('complementary',{name:'Discover more'})).toHaveCount(0);
   const primary=page.getByRole('navigation',{name:'Primary navigation'});
   await expect(primary.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
   await page.getByRole('button',{name:'Search Student Creators',exact:true}).click();
   await page.getByRole('searchbox',{name:'Search Student Creators'}).fill('Calculus');
   await page.getByRole('dialog').getByRole('button',{name:'Search',exact:true}).click();
   await expect(page).toHaveURL(/\/search\?q=Calculus/);
-  await expect(primary.getByRole('link',{name:'Explore'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'Search results',exact:true})).toBeVisible();
+  await expect(primary.getByRole('link',{name:'Explore',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.getByRole('combobox',{name:'Course',exact:true})).toHaveCount(0);
   await page.goto('/account-security');
   await page.getByRole('button',{name:'Light',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-appearance','light');
@@ -60,14 +67,14 @@ test('frontend revamp supports active navigation, search and compact mobile acce
    await page.goto('/');
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);
    expect(overflow,'Home horizontal overflow at '+width).toBeLessThanOrEqual(1);
-   await expect(page.getByRole('heading',{name:'Discover',exact:true})).toBeVisible();
+   await expect(page.getByRole('heading',{name:'Latest from creators',exact:true})).toBeVisible();
    const mobile=page.getByRole('navigation',{name:'Mobile navigation'});
    if(width<=760){
     await expect(mobile).toBeVisible();
     await expect(mobile.getByRole('link',{name:'Home',exact:true})).toHaveAttribute('aria-current','page');
-    await mobile.getByRole('link',{name:'Explore',exact:true}).click();
-    await expect(page).toHaveURL(/\/search$/);
-    await expect(mobile.getByRole('link',{name:'Explore',exact:true})).toHaveAttribute('aria-current','page');
+    await mobile.getByRole('link',{name:'Shorts',exact:true}).click();
+    await expect(page).toHaveURL(/\/shorts$/);
+    await expect(mobile.getByRole('link',{name:'Shorts',exact:true})).toHaveAttribute('aria-current','page');
     const menu=page.getByRole('button',{name:'Account and navigation menu'});
     await menu.click();
     const panel=page.getByRole('navigation',{name:'Account menu'});
@@ -247,8 +254,8 @@ test('synthetic creator, moderator and viewer journey keeps media access server-
     expect(bounds.width).toBeLessThanOrEqual(360);
     expect(Math.abs(bounds.width/bounds.height-16/9)).toBeLessThan(0.03);
     expect(await viewerPage.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(361);
-    await expect(viewerPage.getByRole('button',{name:'Free',exact:true})).toBeVisible();
-    await viewerPage.getByRole('button',{name:'Free',exact:true}).click();
+    await expect(viewerPage.getByRole('button',{name:'Free to watch',exact:true})).toBeVisible();
+    await viewerPage.getByRole('button',{name:'Free to watch',exact:true}).click();
     await expect(feedCard).toBeVisible();
     await viewerPage.setViewportSize({width:1280,height:800});
     await viewerPage.goto(`/lessons/${lessonId}`);

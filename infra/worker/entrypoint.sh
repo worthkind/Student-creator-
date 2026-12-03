@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+export TZ=UTC LC_ALL=C
 cd /app
 if [[ "${STUDENT_CREATORS_IDENTITY_SCANNER_ENABLED:-false}" != true && "${STUDENT_CREATORS_MEDIA_SOURCE_WORKER_ENABLED:-false}" != true ]]; then
  exec node scripts/run-hosted-workers.mjs

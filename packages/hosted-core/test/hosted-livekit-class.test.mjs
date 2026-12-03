@@ -1,9 +1,29 @@
 import {createHmac,createHash} from 'node:crypto';
-import {createLiveKitRoomService} from '../../local-core/src/livekit-room-service.mjs';
+import {createLiveKitRoomService} from '../../livekit-provider/src/livekit-room-service.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {createHostedClassTokenHandler,createHostedLearningWebhook,processHostedLearningCleanup} from '../src/hosted-livekit-class.mjs';
 const actor='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222',lease='33333333-3333-4333-8333-333333333333',origin='https://student.example.invalid',room='wk-class-'+id,identity='student-'+actor,clock=()=>1000000;
 const request=()=>new Request(origin+'/api/classes/'+id+'/hosted-room-token',{method:'POST',headers:{origin,authorization:'Bearer fixture'}});
 function fixture({role='host',ready=false,revoked=false,stale=false}={}){let current=ready,checks=0,created=0,issued=0;const handler=createHostedClassTokenHandler({auth:{getUser:async()=>++checks>1&&revoked?null:{id:actor}},loadGrant:async()=>({room,identity,role,capacity:12,ready:current,endsAt:new Date(clock()+(stale?1000:3600000)).toISOString()}),markReady:async()=>{current=true;return true;},issuer:{issue:()=>{issued++;return {token:'fixture',url:'wss://fixture.invalid',expiresAt:'fixture'};}},roomService:{getRoom:async()=>current?{name:room,maxParticipants:12}:null,createRoom:async()=>{created++;return {name:room,maxParticipants:12};}},origin,clock});return {run:()=>handler(request(),{classId:id}),stats:()=>({created,issued})};}
+
+test('class tokens are withheld if session or permission changes while signing',async()=>{
+ for(const scenario of ['unchanged','session','grant-session','removed','role','end','capacity','ready','identity']){
+  let signed=false,revokedAfterGrant=false;
+  const grant={room,identity,role:'participant',capacity:12,ready:true,endsAt:new Date(clock()+3600000).toISOString()};
+  const handler=createHostedClassTokenHandler({origin,clock,auth:{getUser:async()=>signed&&(scenario==='session'||revokedAfterGrant)?null:{id:actor}},
+   loadGrant:async()=>{
+    if(signed&&scenario==='grant-session')revokedAfterGrant=true;
+    return signed&&scenario==='removed'?null:{...grant,...(signed&&scenario==='role'?{role:'host'}:{}),
+     ...(signed&&scenario==='end'?{endsAt:new Date(clock()+1800000).toISOString()}:{}),
+     ...(signed&&scenario==='capacity'?{capacity:13}:{}),...(signed&&scenario==='ready'?{ready:false}:{}),
+     ...(signed&&scenario==='identity'?{identity:'student-44444444-4444-4444-8444-444444444444'}:{})};
+   },
+   roomService:{getRoom:async()=>({name:room,maxParticipants:12})},
+   issuer:{issue:async()=>{signed=true;return {url:'wss://fixture.invalid',token:'synthetic-signed-token',expiresAt:new Date(clock()+120000).toISOString()};}}});
+  const response=await handler(request(),{classId:id});
+  assert.equal(response.status,scenario==='unchanged'?200:['session','grant-session'].includes(scenario)?401:403,scenario);
+  assert.equal(Object.hasOwn(await response.json(),'token'),scenario==='unchanged',scenario);
+ }
+});
 test('host creates provider room then passes fresh session and grant checks; learner cannot open room',async()=>{const host=fixture();assert.equal((await host.run()).status,200);assert.deepEqual(host.stats(),{created:1,issued:1});const learner=fixture({role:'participant',ready:false});assert.equal((await learner.run()).status,403);assert.equal(learner.stats().created,0);const ready=fixture({role:'participant',ready:true});assert.equal((await ready.run()).status,200);assert.equal(ready.stats().created,0);});
 test('revoked and near-expiry room grants never issue tokens',async()=>{for(const config of [{revoked:true},{stale:true}]){const f=fixture(config);assert.notEqual((await f.run()).status,200);assert.equal(f.stats().issued,0);}});
 test('verified provider webhook maps only approved event and participant identities',async()=>{let seen;const event={event:'participant_joined',id:'EV_fixture_1',room:{name:room},participant:{identity}};const handler=createHostedLearningWebhook({roomService:{verifyWebhook:(raw,auth)=>{assert.equal(auth,'signed-fixture');assert.equal(raw.toString(),'{}');return event;}},recordPresence:async(...args)=>{seen=args;}});const response=await handler(new Request(origin,{method:'POST',headers:{authorization:'signed-fixture'},body:'{}'}));assert.equal(response.status,200);assert.deepEqual(seen,['EV_fixture_1',id,actor,'joined']);});

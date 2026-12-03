@@ -1,6 +1,7 @@
 import {reconcileMuxUpload,createMuxTestClient,createMuxVideoStore} from './mux-video-api.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
-import {readBoundedGatewayResponse} from '../../payment-core/src/bounded-response.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
+import {readMediaMode} from '../../platform-core/src/media-mode.mjs';
+import {readBoundedGatewayResponse} from '../../platform-core/src/bounded-response.mjs';
 const UUID=/^[0-9a-f-]{36}$/i, ID=/^[A-Za-z0-9_-]{6,128}$/;
 const REF='jnkqmlbkkvccnxrgkpno';
 const unavailable=()=>new Error('Mux worker unavailable');
@@ -37,7 +38,8 @@ export async function processMuxEvent({queue,mux,store}){
  return {state:outcome};
 }
 export function createMuxWorker({env=process.env,fetcher=fetch}={}){
- const testAsset=env.STUDENT_CREATORS_ENVIRONMENT!=='production';
+ const selected=readMediaMode(env);if(selected==='disabled')throw unavailable();
+ const testAsset=selected==='test';
  if((testAsset?env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED!=='true':env.STUDENT_CREATORS_MUX_LIVE_VIDEO_ENABLED!=='true'||env.STUDENT_CREATORS_MUX_TEST_VIDEO_ENABLED==='true')||env.STUDENT_CREATORS_MUX_WEBHOOK_ENABLED!=='true'||env.STUDENT_CREATORS_MUX_WORKER_ENABLED!=='true')throw unavailable();
  const cfg=readDedicatedSupabaseRuntimeConfig(env,{server:true});
  if(!cfg||cfg.url!=='https://'+REF+'.supabase.co')throw unavailable();

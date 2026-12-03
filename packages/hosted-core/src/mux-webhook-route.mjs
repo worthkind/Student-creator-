@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {verifyMuxWebhookEnvelope} from './mux-webhook-verify.mjs';
-import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../content-core/src/supabase-runtime-config.mjs';
+import {readDedicatedSupabaseRuntimeConfig,supabaseServerHeaders} from '../../platform-core/src/supabase-runtime-config.mjs';
 
 const MAX_BYTES=262144;
 const fail=(code,status)=>Object.assign(new Error(code),{status,code});
