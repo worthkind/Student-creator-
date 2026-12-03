@@ -1,5 +1,3 @@
-/home/noirxvii/.bashrc: line 45: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
-/home/noirxvii/.bash_profile: line 10: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
 # Q1-03 Identity Evidence — 2026-12-03
 
 ## Status

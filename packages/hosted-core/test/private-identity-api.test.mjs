@@ -1,5 +1,3 @@
-/home/noirxvii/.bashrc: line 45: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
-/home/noirxvii/.bash_profile: line 10: /home/noirxvii/.var/app/com.visualstudio.code/data/../bin/env: No such file or directory
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createIdentityEvidenceHandler,createPrivateIdentityProvider,buildIdentityEvidenceRoute,sha256,IDENTITY_MAX_BYTES} from '../src/private-identity-api.mjs';
